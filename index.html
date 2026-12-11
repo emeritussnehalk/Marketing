@@ -9,8 +9,8 @@
     :root { --navy:#0b2342; --green:#008f52; --ink:#16345b; --muted:#5d718c; --line:#d5deea; --bg:#f4f7fa; --soft:#f7fafc; }
     * { box-sizing:border-box; }
     body { margin:0; background:linear-gradient(#f9fbfd,#f2f5f8); color:var(--ink); font-family:Arial,Helvetica,sans-serif; }
-    .shell { max-width:1480px; margin:14px auto; padding:0 18px 26px; }
-    .card { background:#fff; border:1px solid var(--line); border-radius:18px; box-shadow:0 8px 30px rgba(11,35,66,.06); padding:22px 26px; margin-bottom:16px; }
+    .shell { max-width:1560px; margin:14px auto; padding:0 18px 26px; }
+    .card { min-width:0; background:#fff; border:1px solid var(--line); border-radius:18px; box-shadow:0 8px 30px rgba(11,35,66,.06); padding:20px 22px; margin-bottom:14px; }
     .upload-card { padding:14px 22px 16px; }
     .upload-summary-bar { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:11px 0 2px; color:var(--muted); font-size:14px; }
     .upload-summary-bar strong { color:#176340; }
@@ -44,10 +44,10 @@
     .drillable { cursor:pointer; transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease; }
     .drillable:hover { border-color:#79b99a; box-shadow:0 5px 12px rgba(11,35,66,.09); transform:translateY(-1px); }
     .drillable:focus-visible { outline:3px solid rgba(0,143,82,.28); outline-offset:2px; }
-    .filter-panel { margin:22px 0 16px; padding:18px; background:var(--soft); border:1px solid var(--line); border-radius:14px; }
+    .filter-panel { margin:16px 0 14px; padding:16px 18px; background:var(--soft); border:1px solid var(--line); border-radius:14px; }
     .filter-head { display:flex; align-items:center; justify-content:space-between; gap:14px; margin-bottom:14px; }
     .filter-head h3 { margin:0; color:var(--navy); font-size:16px; }
-    .filter-grid { display:grid; grid-template-columns:repeat(7,minmax(145px,1fr)); gap:12px; }
+    .filter-grid { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:12px; }
     .filter-field { display:flex; flex-direction:column; gap:6px; min-width:0; }
     .filter-field label { color:var(--ink); font-size:12px; font-weight:700; }
     .filter-field input, .filter-field select { min-width:0; width:100%; padding:10px 12px; color:var(--ink); background:#fff; border:1px solid #c8d4e2; border-radius:9px; font:inherit; font-size:14px; }
@@ -59,7 +59,7 @@
     .multi-select.is-open .multi-select-toggle, .multi-select.has-selection .multi-select-toggle { border-color:#79b99a; background:#f5fbf7; }
     .multi-select.is-open .multi-select-toggle::after { transform:rotate(225deg) translate(-2px,-2px); }
     .multi-select-value { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .multi-select-menu { position:absolute; z-index:10; top:calc(100% + 6px); left:0; width:max(100%,250px); overflow:hidden; border:1px solid #bfd1df; border-radius:11px; background:#fff; box-shadow:0 12px 28px rgba(11,35,66,.16); }
+    .multi-select-menu { position:absolute; z-index:10; top:calc(100% + 6px); left:0; width:max(100%,250px); max-width:calc(100vw - 36px); overflow:hidden; border:1px solid #bfd1df; border-radius:11px; background:#fff; box-shadow:0 12px 28px rgba(11,35,66,.16); }
     .multi-select-search { width:calc(100% - 20px); margin:10px; padding:8px 10px; border:1px solid #d3dee8; border-radius:8px; color:var(--ink); font:inherit; font-size:13px; }
     .multi-select-actions { display:flex; gap:8px; padding:0 10px 9px; border-bottom:1px solid #e2e9f0; }
     .multi-select-actions button { padding:3px 0; border:0; background:transparent; color:var(--green); font-size:12px; font-weight:700; }
@@ -95,35 +95,46 @@
     .guide-list { margin:9px 0 0; padding-left:18px; color:var(--ink); font-size:13px; line-height:1.5; }
     .guide-list b { color:var(--navy); }
     .guide-callout { margin-top:10px; padding:10px 11px; border:1px solid #ccebd9; border-radius:9px; background:#effaf4; color:#176340; font-size:13px; line-height:1.4; }
+    .cohort-hero { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:12px 14px; border:1px solid #cce1e8; border-radius:14px; background:linear-gradient(115deg,#edf8f3,#f8fcff); color:var(--ink); }
+    .cohort-hero > div:first-child { min-width:0; flex:1; }
+    .cohort-hero h3 { margin:2px 0 4px; color:var(--navy); font-size:19px; }
+    .cohort-hero p { margin:0; max-width:none; color:var(--muted); font-size:13px; line-height:1.35; }
+    .eyebrow { color:#087443; font-size:11px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
+    .cohort-asof { min-width:290px; padding:8px 11px; border:1px solid #cfe0e9; border-radius:10px; background:#fff; }
+    .cohort-asof span,.cohort-asof strong,.cohort-asof small { display:block; } .cohort-asof span { color:#56728b; font-size:10px; font-weight:800; text-transform:uppercase; } .cohort-asof strong { margin-top:3px; color:var(--navy); font-size:15px; } .cohort-asof small { margin-top:4px; color:var(--muted); font-size:11px; line-height:1.3; }
+    .cohort-kpis { display:grid; grid-template-columns:repeat(6,minmax(125px,1fr)); gap:10px; margin:12px 0; }
+    .cohort-kpi { min-width:0; padding:13px; border:1px solid #dbe5ee; border-radius:12px; border-top:4px solid #2380e8; background:#fff; }
+    .cohort-kpi:nth-child(2){border-top-color:#008f52}.cohort-kpi:nth-child(3){border-top-color:#1ca4a2}.cohort-kpi:nth-child(4){border-top-color:#32b96b}.cohort-kpi:nth-child(5){border-top-color:#7654a6}.cohort-kpi:nth-child(6){border-top-color:#d28726}.cohort-kpi.is-behind{border-top-color:#df524d;background:#fffafa}.cohort-kpi span,.cohort-kpi small{display:block;color:var(--muted);font-size:12px;line-height:1.3}.cohort-kpi span{font-weight:700}.cohort-kpi strong{display:block;max-width:100%;margin:5px 0;color:var(--navy);font-size:clamp(17px,1.35vw,21px);letter-spacing:-.025em;line-height:1.12;white-space:nowrap}.cohort-kpi small{font-size:11px;}
+    .cohort-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .cohort-card { min-width:0; padding:14px; border:1px solid #dbe5ee; border-radius:14px; background:#fff; box-shadow:0 4px 12px rgba(11,35,66,.035); }
+    .cohort-card-wide { grid-column:1 / -1; }
+    .cohort-card h3 { margin:0 0 4px; color:var(--navy); font-size:17px; }
+    .cohort-card p { margin:0 0 11px; color:var(--muted); font-size:12px; line-height:1.4; }
+    .cohort-card small { color:var(--muted); font-size:11px; }
+    .cohort-table { width:100%; min-width:620px; border-collapse:collapse; margin:0; font-size:12px; }
+    .cohort-table th { position:static; padding:8px; background:#edf3f8; color:var(--ink); font-size:11px; }
+    .cohort-table td { padding:8px; white-space:nowrap; border-bottom:1px solid #e5ebf1; }
+    .cohort-table td small { font-size:11px; font-weight:700; }
+    .cohort-funnel { display:grid; gap:9px; margin-top:12px; }.cohort-funnel div { display:grid; grid-template-columns:120px 1fr 46px 42px; align-items:center; gap:9px; font-size:13px; }.cohort-funnel i,.status-health-row i { display:block; height:9px; overflow:hidden; border-radius:99px; background:#e8eef3; }.cohort-funnel i b { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,#2682e6,#52b3e3); }.cohort-funnel strong { text-align:right; }.cohort-funnel em { color:var(--muted); font-size:11px; font-style:normal; text-align:right; }
+    .status-health { display:grid; gap:10px; margin-top:13px; }.status-health-row { display:grid; grid-template-columns:minmax(120px,1fr) 2fr 42px 42px; align-items:center; gap:9px; font-size:12px; }.status-health-row i b { display:block; height:100%; background:#df524d; }.status-health-row:nth-child(2) i b{background:#ef8f3b}.status-health-row:nth-child(3) i b{background:#d6a72a}.status-health-row em { color:var(--muted); font-size:11px; font-style:normal; text-align:right; }
+    .projection-card { background:linear-gradient(145deg,#fbfdfe,#eef7f3); }.projection-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }.projection-grid > div { padding:10px; border:1px solid #dbe8df; border-radius:9px; background:rgba(255,255,255,.75); }.projection-grid span,.projection-grid small { display:block; color:var(--muted); font-size:11px; line-height:1.35; }.projection-grid strong { display:block; margin:4px 0; color:var(--navy); font-size:18px; }
+    .history-outlook-card { background:linear-gradient(145deg,#fafdff,#f3f9f7); }.outlook-totals { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; }.outlook-totals span { padding:7px 10px; border:1px solid #d5e7df; border-radius:99px; background:#fff; color:#42617c; font-size:12px; }.outlook-totals b { color:var(--navy); }.forecast-charts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }.forecast-charts section { min-width:0; padding:10px; border:1px solid #dce7ef; border-radius:10px; background:rgba(255,255,255,.82); }.forecast-charts header { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }.forecast-charts header strong { color:var(--navy); font-size:13px; }.forecast-charts header span { color:var(--muted); font-size:11px; white-space:nowrap; }.forecast-chart { display:block; width:100%; height:auto; margin-top:4px; overflow:visible; }.forecast-chart .forecast-grid { stroke:#e3edf3; stroke-dasharray:3 4; }.forecast-chart .forecast-divider { stroke:#8496aa; stroke-dasharray:4 4; }.forecast-chart .forecast-zone,.forecast-chart text { fill:#6a7f95; font-size:10px; font-weight:700; letter-spacing:.04em; }.forecast-chart .forecast-actual { stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }.forecast-chart .forecast-projected { stroke-width:3; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:7 6; opacity:.92; }.forecast-key { display:flex; gap:15px; margin-top:7px; color:#516b84; font-size:11px; font-weight:700; }.forecast-key span { display:inline-flex; align-items:center; gap:5px; }.forecast-key span::before { width:18px; height:3px; border-radius:2px; background:#315f91; content:''; }.forecast-key .projected-key::before { background:repeating-linear-gradient(90deg,#315f91 0 6px,transparent 6px 10px); }.forecast-empty { padding:14px; border:1px dashed #c9d6e1; border-radius:9px; color:var(--muted); font-size:13px; }
+    .forecast-chart .forecast-hit { fill:transparent; stroke:transparent; stroke-width:2; cursor:crosshair; }.forecast-chart .forecast-hit:hover,.forecast-chart .forecast-hit:focus { fill:#fff; stroke:var(--point-color); outline:none; }.chart-tooltip { position:fixed; z-index:100; max-width:230px; padding:8px 10px; border:1px solid #b9cad8; border-radius:8px; background:#0b2342; box-shadow:0 8px 22px rgba(11,35,66,.22); color:#fff; font-size:12px; font-weight:700; line-height:1.45; pointer-events:none; white-space:pre-line; }
     .dashboard-head { display:flex; align-items:flex-end; justify-content:space-between; gap:14px; margin-bottom:12px; }
     .dashboard-head h3 { margin:0; color:var(--navy); font-size:19px; }
     .dashboard-head p { margin:4px 0 0; color:var(--muted); font-size:13px; }
     .view-badge { padding:6px 9px; border:1px solid #ccebd9; border-radius:99px; background:#effaf4; color:#087443; font-size:12px; font-weight:700; white-space:nowrap; }
-    .dashboard-grid { display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); align-items:start; gap:12px; margin-top:12px; }
-    .dashboard-context { grid-column:span 12; display:flex; align-items:center; justify-content:space-between; gap:14px; padding:10px 13px; border:1px solid #dce7ef; border-radius:12px; background:#f8fbfd; }
+    .dashboard-grid { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(320px,.9fr); align-items:start; gap:12px; margin-top:12px; }
+    .dashboard-context { grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; gap:14px; padding:10px 13px; border:1px solid #dce7ef; border-radius:12px; background:#f8fbfd; }
     .dashboard-context p { margin:0; color:var(--muted); font-size:13px; }
     .dashboard-context strong { color:var(--navy); }
     .context-pills { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:7px; }
     .context-pill { padding:5px 9px; border:1px solid #d7e3ed; border-radius:99px; background:#fff; color:#45617c; font-size:12px; font-weight:700; }
     .context-pill.good { border-color:#bfe4ce; background:#effaf4; color:#087443; }
-    /* Flatten the two source groups into one ordered grid. This lets each main
-       performance card sit beside its supporting operational card, without
-       leaving a tall blank column below shorter cards. */
-    .dashboard-column { display:contents; }
-    .dashboard-column.primary .insight-card { grid-column:span 8; }
-    .dashboard-column.secondary .insight-card { grid-column:span 4; }
-    .dashboard-column.primary .insight-card:nth-child(1) { order:1; }
-    .dashboard-column.secondary .insight-card:nth-child(1) { order:2; }
-    .dashboard-column.primary .insight-card:nth-child(2) { order:5; }
-    .dashboard-column.secondary .insight-card:nth-child(2) { order:4; }
-    .dashboard-column.primary .insight-card:nth-child(3) { order:3; }
-    .dashboard-column.secondary .insight-card:nth-child(3) { order:6; }
-    .dashboard-column.primary .insight-card:nth-child(4) { order:7; }
-    .dashboard-column.secondary .insight-card:nth-child(4) { order:8; }
-    .dashboard-column.secondary .insight-card:nth-child(5) { order:9; }
-    .dashboard-column.secondary .insight-card:nth-child(6) { order:10; }
-    .dashboard-column.secondary .insight-card:nth-child(7) { order:11; }
-    .insight-card { min-width:0; border:1px solid #dbe5ee; border-radius:14px; background:#fff; padding:16px; box-shadow:0 4px 12px rgba(11,35,66,.035); }
+    .dashboard-column { display:grid; min-width:0; align-content:start; gap:12px; }
+    .dashboard-column.primary { grid-column:1; }
+    .dashboard-column.secondary { grid-column:2; }
+    .insight-card { min-width:0; overflow:hidden; border:1px solid #dbe5ee; border-radius:14px; background:#fff; padding:14px; box-shadow:0 4px 12px rgba(11,35,66,.035); }
     .insight-card h3 { margin:0 0 4px; font-size:16px; }
     .insight-card p { margin:0; color:var(--muted); font-size:12px; line-height:1.4; }
     .metric-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:12px; }
@@ -157,6 +168,21 @@
     .ranking td { padding:9px; white-space:normal; }
     .rank-campaign { display:block; max-width:345px; overflow:hidden; border:0; padding:0; background:transparent; color:var(--ink); font:inherit; font-weight:700; text-align:left; text-overflow:ellipsis; white-space:nowrap; }
     .rank-meta { display:block; margin-top:3px; color:var(--muted); font-size:11px; }
+    .inline-note { margin-top:9px !important; color:#725d2e !important; font-size:12px !important; }
+    .dimension-performance { display:grid; grid-template-columns:minmax(0,2fr) minmax(320px,1fr); gap:14px; margin-top:12px; }
+    .dimension-performance h4 { margin:0 0 6px; color:var(--ink); font-size:13px; }
+    .dimension-table { min-width:0; margin-top:0; }
+    .dimension-table th, .dimension-table td { padding:8px; }
+    .partner-cards { display:grid; gap:8px; }
+    .partner-card { display:grid; grid-template-columns:minmax(120px,.85fr) minmax(0,1.45fr); gap:12px; align-items:center; padding:11px; border:1px solid #dbe5ee; border-radius:10px; background:linear-gradient(145deg,#fbfdfe,#f5f9fc); }
+    .partner-card h4 { margin:0 0 3px; color:var(--ink); font-size:13px; }
+    .partner-card > div > strong { display:inline-block; color:var(--navy); font-size:22px; line-height:1; }
+    .partner-card > div > span { display:block; margin-top:3px; color:var(--muted); font-size:11px; }
+    .partner-card dl { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:0; }
+    .partner-card dl div { min-width:0; padding:6px; border:1px solid #e4ecf2; border-radius:7px; background:#fff; }
+    .partner-card dt { color:var(--muted); font-size:10px; line-height:1.2; }
+    .partner-card dd { margin:3px 0 0; color:var(--navy); font-size:14px; font-weight:700; }
+    .lead-scope-note { min-height:58px; padding-top:11px; }
     .mapping-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:12px; }
     .mapping-stat { padding:10px; border:1px solid #e9eef3; border-radius:9px; background:var(--soft); }
     .mapping-stat.good { background:#edf9f2; border-color:#ccebd9; }
@@ -177,7 +203,7 @@
     .churn-review small { display:block; margin-top:3px; color:#725d2e; font-size:11px; line-height:1.35; }
     .churn-review strong { color:#704c00; font-size:16px; }
     button.funnel-row.drillable:hover, button.stage-row.drillable:hover { background:#f5fbf7; border-radius:7px; }
-    .table-wrap { overflow:auto; border:1px solid var(--line); border-radius:12px; }
+    .table-wrap { width:100%; max-width:100%; overflow:auto; overscroll-behavior-inline:contain; border:1px solid var(--line); border-radius:12px; }
     .report-table-wrap { max-height:620px; }
     .pagination { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:12px; padding:9px 0; flex-wrap:wrap; }
     .pagination-label { display:flex; align-items:center; gap:7px; color:var(--muted); font-size:13px; font-weight:700; }
@@ -193,9 +219,134 @@
     .pill { display:inline-block; padding:4px 8px; border-radius:99px; font-size:11px; font-weight:700; }
     .matched { color:#087443; background:#e6f6ed; } .only { color:#8a5a00; background:#fff4d6; }
     .note { color:var(--muted); font-size:13px; margin-top:12px; }
+    @media (max-width:1200px) { .filter-grid { grid-template-columns:repeat(4,minmax(150px,1fr)); } .cohort-kpis { grid-template-columns:repeat(3,minmax(0,1fr)); } }
     @media (max-width:1050px) { .filter-grid { grid-template-columns:repeat(3,minmax(150px,1fr)); } }
-    @media (max-width:900px) { .upload-grid,.kpis,.guide-grid { grid-template-columns:1fr 1fr; } .shell{padding:0 12px;} .card{padding:22px;} .upload-card{padding:16px;} .filter-grid { grid-template-columns:1fr 1fr; } .dashboard-context,.report-toolbar,.upload-summary-bar { align-items:flex-start; flex-direction:column; } .context-pills { justify-content:flex-start; } .dashboard-column.primary .insight-card,.dashboard-column.secondary .insight-card { grid-column:span 12; } .download-controls { justify-content:flex-start; } .download-controls .status { text-align:left; } }
-    @media (max-width:560px) { .upload-grid,.kpis,.filter-grid,.mapping-grid,.trend-grid,.guide-grid { grid-template-columns:1fr; } h1{font-size:25px;} .brand{gap:12px;} .brand img{width:120px;} .brand-context span,.brand-context strong{font-size:13px;} .filter-head,.dashboard-head,.pagination { align-items:flex-start; flex-direction:column; } .tabs { overflow:auto; } .tab { white-space:nowrap; } .context-pills { justify-content:flex-start; } .download-controls,.download-choice { align-items:stretch; flex-direction:column; } .funnel-row { grid-template-columns:minmax(90px,1.1fr) 2fr 38px 38px; gap:6px; } }
+    @media (max-width:900px) { .upload-grid,.kpis,.guide-grid,.cohort-kpis { grid-template-columns:1fr 1fr; } .shell{padding:0 12px;} .card{padding:18px;} .upload-card{padding:14px;} .filter-grid { grid-template-columns:1fr 1fr; } .dashboard-grid { grid-template-columns:1fr; } .dashboard-context,.report-toolbar,.upload-summary-bar,.cohort-hero { align-items:flex-start; flex-direction:column; } .cohort-asof { width:100%; min-width:0; } .dashboard-column.primary,.dashboard-column.secondary { grid-column:1; } .context-pills { justify-content:flex-start; } .download-controls { justify-content:flex-start; } .download-controls .status { text-align:left; } }
+    @media (max-width:760px) { .forecast-charts { grid-template-columns:1fr; } }
+    @media (max-width:560px) { .outlook-totals,.forecast-key { align-items:flex-start; flex-direction:column; gap:6px; } }
+    @media (max-width:560px) { .upload-grid,.kpis,.filter-grid,.mapping-grid,.trend-grid,.guide-grid,.dimension-performance,.cohort-kpis,.cohort-grid,.projection-grid { grid-template-columns:1fr; } h1{font-size:25px;} .brand{gap:12px;} .brand img{width:120px;} .brand-context span,.brand-context strong{font-size:13px;} .filter-head,.dashboard-head,.pagination { align-items:flex-start; flex-direction:column; } .tabs { overflow:auto; } .tab { white-space:nowrap; } .context-pills { justify-content:flex-start; } .download-controls,.download-choice { align-items:stretch; flex-direction:column; } .funnel-row { grid-template-columns:minmax(90px,1.1fr) 2fr 38px 38px; gap:6px; } .partner-card { grid-template-columns:1fr; } .cohort-funnel div,.status-health-row { grid-template-columns:102px 1fr 38px 38px; gap:6px; } .cohort-name-field { align-items:stretch; flex-direction:column; }.cohort-name-field input{width:100%;} }
+    #dashboardPanel {
+      --widget-text:.8125rem;
+      --widget-caption:.75rem;
+      --widget-title:1rem;
+      font-variant-numeric:tabular-nums;
+    }
+    .overview-section h2, .analysis-section h2 {
+      margin:0; color:var(--navy); font-size:1.125rem; line-height:1.3; letter-spacing:-.015em;
+    }
+    .overview-section .dashboard-head, .analysis-section > h2 {
+      padding:9px 13px; border:1px solid #dbe6e2; border-inline-start:3px solid #478369;
+      border-radius:7px; background:#f2f7f5;
+    }
+    .overview-section .dashboard-head { align-items:center; }
+    .headline-metrics { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:8px; }
+    .summary-metric {
+      display:grid; align-content:start; gap:6px; min-width:0; border:1px solid #d8e4e0;
+      border-radius:10px; background:#f6faf8; padding:12px; text-align:left;
+      color:var(--navy); overflow-wrap:anywhere; font-weight:normal;
+    }
+    .summary-metric:nth-child(-n+2) { background:#f5f8fc; border-color:#d6e2ed; }
+    .summary-metric span { color:#3c5e56; font-size:.82rem; font-weight:700; }
+    .summary-metric strong { font-size:clamp(1.05rem,1.45vw,1.4rem); line-height:1.15; letter-spacing:-.035em; }
+    .summary-metric small, .forecast-charts small, .quality-grid small { font-size:.76rem; color:var(--muted); }
+    .dashboard-links {
+      position:sticky; top:0; z-index:4; display:grid; grid-template-columns:auto repeat(4,auto);
+      align-items:stretch; gap:3px; width:fit-content; max-width:100%; margin:14px 0;
+      padding:4px; border:1px solid #d6e3dd; border-radius:12px; background:#f4f8f6;
+      box-shadow:0 2px 6px rgba(18,57,40,.06);
+    }
+    .dashboard-links > span {
+      align-self:center; padding:2px 12px 2px 8px; margin-right:3px;
+      border-right:1px solid #cadbd2; color:#52675d; font-size:.75rem; font-weight:600;
+    }
+    .dashboard-links a {
+      display:grid; place-items:center; padding:8px 12px; border-radius:8px;
+      text-align:center; text-decoration:none; color:#385548; font-size:.8125rem;
+      font-weight:600; line-height:1.25;
+    }
+    .dashboard-links a:hover { color:#12482f; background:#e4f0e9; }
+    .dashboard-links a[aria-current="location"] { background:#11643f; color:white; font-weight:700; }
+    #dashboardPanel .dashboard-links a:focus-visible { outline:2px solid currentColor; outline-offset:-4px; }
+    .analysis-section {
+      display:grid; grid-template-columns:minmax(0,1fr); gap:12px; margin-top:22px;
+      scroll-margin-top:calc(var(--section-nav-height, 3rem) + 10px);
+    }
+    @media (max-width:760px) {
+      .dashboard-links { width:100%; grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .dashboard-links > span { display:none; }
+      .dashboard-links a { min-height:40px; padding:6px 8px; }
+    }
+    .widget-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; align-items:start; }
+    #dashboardContent .insight-card { padding:16px; border-radius:11px; box-shadow:none; overflow-wrap:anywhere; }
+    .insight-card > .table-wrap, .history-outlook-card .forecast-charts { margin-top:10px; }
+    .widget-grid :is(.table-wrap,.insight-list,.status-health,.funnel,.stage-bars) {
+      min-width:0; max-height:clamp(14rem,40vh,20rem); overflow:auto;
+      scrollbar-color:#a1b5bf #f3f7f8;
+    }
+    .widget-grid table { width:100%; min-width:100%; margin:0; font-size:var(--widget-text); }
+    .widget-grid th, .widget-grid td { padding:8px 10px; line-height:1.4; white-space:nowrap; overflow-wrap:normal; }
+    .widget-grid th { position:sticky; top:0; z-index:1; font-size:var(--widget-caption); }
+    .widget-grid :is(th,td):not(:first-child) { text-align:right; }
+    .widget-grid .rank-campaign {
+      width:clamp(13rem,17vw,19rem); max-width:none; white-space:normal; overflow-wrap:anywhere;
+      line-height:inherit; text-overflow:clip;
+    }
+    .widget-grid .rank-meta { max-width:22rem; white-space:normal; overflow-wrap:anywhere; }
+    .widget-grid .insight-list-row b { white-space:normal; overflow-wrap:anywhere; }
+    #dashboardContent .insight-card h3 { font-size:var(--widget-title); line-height:1.35; }
+    #dashboardContent .insight-card > p { font-size:var(--widget-caption); }
+    .widget-grid :is(.funnel-row,.stage-row,.status-health-row) {
+      font:400 var(--widget-text)/1.4 Arial,Helvetica,sans-serif;
+      grid-template-columns:inherit; grid-column:1 / -1;
+    }
+    .widget-grid .funnel, .widget-grid .status-health {
+      grid-template-columns:minmax(7.5em,1.2fr) minmax(2rem,3fr) minmax(6ch,max-content) minmax(5ch,max-content);
+      column-gap:8px;
+    }
+    .widget-grid .stage-bars { grid-template-columns:5em minmax(2rem,1fr) minmax(6ch,max-content); column-gap:8px; }
+    @supports (grid-template-columns:subgrid) {
+      .widget-grid :is(.funnel-row,.stage-row,.status-health-row) { grid-template-columns:subgrid; column-gap:inherit; }
+    }
+    .widget-grid :is(.funnel-row,.stage-row,.status-health-row) :is(strong,em) { white-space:nowrap; text-align:right; }
+    .widget-grid :is(.attention-item,.insight-list-row,.churn-review) :is(b,strong,span) { font-size:var(--widget-text); }
+    .widget-grid :is(.insight-list-row,.churn-review) small { font-size:var(--widget-caption); }
+    .history-outlook-card .forecast-charts h4 { margin:0 0 5px; font-size:.85rem; }
+    .forecast-value { display:block; font-size:1.15rem; color:var(--navy); }
+    .outlook-footer, .engagement-summary { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 16px; }
+    .outlook-footer { margin-top:10px; }
+    .outlook-footer .forecast-key { margin:0; }
+    .engagement-summary { background:#f5f8fa; border-radius:8px; padding:12px 16px; color:var(--muted); font-size:.82rem; }
+    .engagement-summary b { color:var(--navy); }
+    .activity-summary { justify-content:flex-start; margin-top:10px; }
+    .analysis-section .trend-grid, .quality-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+    .analysis-section .trend h4 { margin:0 0 6px; color:var(--navy); font-size:.86rem; }
+    .analysis-section .trend svg { height:64px; }
+    .trend-axis { display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px; font-size:.7rem; color:var(--muted); }
+    .quality-grid > div { min-width:0; padding:13px; border:1px solid #dbe5ee; border-radius:10px; background:#f7fafc; overflow-wrap:anywhere; }
+    .quality-grid span, .delivery-metrics span { display:block; color:var(--muted); font-size:.8rem; }
+    .quality-grid strong { display:block; margin:6px 0; color:var(--navy); font-size:1.12rem; }
+    .delivery-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,7rem),1fr)); gap:6px; margin-top:10px; }
+    .delivery-metrics button { padding:8px; min-width:0; background:#f3f7fa; color:var(--navy); text-align:left; font-weight:400; }
+    .delivery-metrics span { font-size:var(--widget-caption); }
+    .delivery-metrics strong { display:block; margin-top:3px; font-size:.875rem; }
+    #dashboardPanel :is(.delivery-metrics,.headline-metrics,.quality-grid) strong,
+    #dashboardPanel .forecast-value { white-space:nowrap; max-width:100%; min-width:0; overflow-x:auto; }
+    #dashboardPanel :is(button,a,[tabindex]):focus-visible { outline:2px solid #087443; outline-offset:-2px; }
+    @media (max-width:1180px) {
+      .headline-metrics { grid-template-columns:repeat(3,minmax(0,1fr)); }
+      .analysis-section .trend-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    }
+    @media (max-width:920px) {
+      .widget-grid { grid-template-columns:minmax(0,1fr); }
+      .quality-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    }
+    @media (max-width:560px) {
+      .headline-metrics, .delivery-metrics { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .overview-section .dashboard-head { align-items:flex-start; }
+      .analysis-section .trend-grid { grid-template-columns:minmax(0,1fr); }
+      #dashboardContent .insight-card { padding:12px; }
+      .analysis-section { margin-top:18px; }
+    }
   </style>
 </head>
 <body>
@@ -222,6 +373,10 @@
           <div class="filter-field"><label for="granularityFilter">View by</label><select id="granularityFilter"><option value="day">Day</option><option value="week">Week</option><option value="month">Month</option></select></div>
           <div class="filter-field"><label id="accountFilterLabel">Account</label><div class="multi-select" id="accountFilter" aria-labelledby="accountFilterLabel"></div></div>
           <div class="filter-field"><label id="programFilterLabel">Program</label><div class="multi-select" id="programFilter" aria-labelledby="programFilterLabel"></div></div>
+          <div class="filter-field"><label id="leadSourceFilterLabel">Lead Source</label><div class="multi-select" id="leadSourceFilter" aria-labelledby="leadSourceFilterLabel"></div></div>
+          <div class="filter-field"><label id="leadPartnerFilterLabel">Lead Partner</label><div class="multi-select" id="leadPartnerFilter" aria-labelledby="leadPartnerFilterLabel"></div></div>
+          <div class="filter-field"><label id="utmSourceFilterLabel">UTM Source</label><div class="multi-select" id="utmSourceFilter" aria-labelledby="utmSourceFilterLabel"></div></div>
+          <div class="filter-field"><label id="regionFilterLabel">Region</label><div class="multi-select" id="regionFilter" aria-labelledby="regionFilterLabel"></div></div>
           <div class="filter-field"><label id="mappingFilterLabel">Mapping status</label><div class="multi-select" id="mappingFilter" aria-labelledby="mappingFilterLabel"></div></div>
           <div class="filter-field"><label for="campaignFilter">Campaign</label><input id="campaignFilter" type="search" placeholder="Search a campaign" /></div>
         </div>
@@ -233,9 +388,18 @@
         <button class="tab" id="guideTab" type="button" role="tab" aria-selected="false" aria-controls="guidePanel">Metric guide</button>
       </div>
       <section class="tab-panel" id="dashboardPanel" role="tabpanel" aria-labelledby="dashboardTab">
-        <div class="dashboard-head"><div><h3>Campaign overview</h3><p>Spend, acquisition, lead quality, and data health for the current view.</p></div><span class="view-badge" id="viewBadge">Daily view</span></div>
-        <div class="kpis" id="kpis"></div>
-        <div class="dashboard-grid" id="dashboardContent"></div>
+        <section class="overview-section" aria-labelledby="overviewTitle">
+          <div class="dashboard-head"><div><h2 id="overviewTitle">Performance at a glance</h2><p id="dashboardPeriod"></p></div><span class="view-badge" id="viewBadge">Daily view</span></div>
+          <div class="headline-metrics" id="kpis"></div>
+        </section>
+        <nav class="dashboard-links" id="sectionNav" aria-label="Dashboard sections">
+          <span aria-hidden="true">Jump to</span>
+          <a href="#channelsSection" aria-current="location">Marketing performance</a>
+          <a href="#funnelSection">Enrollment and follow-ups</a>
+          <a href="#trendsSection">Trends and outlook</a>
+          <a href="#qualitySection">Data quality</a>
+        </nav>
+        <div id="dashboardContent"></div>
       </section>
       <section class="tab-panel hidden" id="reportPanel" role="tabpanel" aria-labelledby="reportTab">
         <div class="report-toolbar">
@@ -255,11 +419,16 @@
           <article class="guide-card">
             <h3>How the report is built</h3>
             <p>The report combines campaign delivery from the platform file with lead outcomes from Salesforce at the daily campaign level.</p>
-            <ul class="guide-list"><li><b>Campaign join:</b> normalized campaign name plus date. A record is directly matched only when both are present in the two files.</li><li><b>Spend:</b> all ad groups under the same campaign and date are added together.</li><li><b>Unique leads:</b> Salesforce Reference Number is used to remove duplicate lead records. If it is unavailable, the export row is counted.</li><li><b>Dates:</b> spend uses platform Day. Leads use Original Lead Created Date/Time.</li></ul>
+            <ul class="guide-list">
+              <li>The report matches the platform campaign to the Salesforce UTM campaign using the normalized name and date.</li>
+              <li>Spend adds up all ad groups for each campaign and platform day. Leads use their original creation date.</li>
+              <li>Within each campaign-day, rows with the same Salesforce Reference Number count as one lead. Each row with a blank reference counts separately. The upload summary also counts distinct references across the entire lead file.</li>
+              <li>Lead Source and Lead Partner come from Salesforce. Narrowing either filter changes the lead counts and the share of spend allocated to those leads.</li>
+            </ul>
           </article>
           <article class="guide-card">
-            <h3>Mapping status</h3>
-            <p>Mapping status explains whether platform delivery and Salesforce leads can be read together for the same campaign date.</p>
+            <h3>Data quality</h3>
+            <p>Use mapping status to see which campaign-days have both platform delivery and Salesforce leads. “Spend without leads” totals spend on spend-only days. “Leads without spend” counts leads on lead-only days.</p>
             <ul class="guide-list"><li><b>Campaign matched:</b> both spend and leads were found.</li><li><b>Spend only:</b> delivery was found, but no matching lead record was found.</li><li><b>Lead only:</b> leads were found, but no matching spend record was found.</li><li><b>Partially mapped:</b> used only in weekly or monthly rollups when a period contains more than one status.</li></ul>
           </article>
           <article class="guide-card full">
@@ -268,6 +437,7 @@
               <tr><td>CTR</td><td>Click-through rate = Clicks ÷ Impressions</td><td>Share of impressions that became clicks.</td></tr>
               <tr><td>CPC</td><td>Cost per click = Spend ÷ Clicks</td><td>Average media cost for one click. Lower is generally more efficient.</td></tr>
               <tr><td>CPL</td><td>Cost per lead = Spend ÷ Unique leads</td><td>Average media cost for one unique acquired lead. Lower is generally more efficient.</td></tr>
+              <tr><td>L2PA</td><td>Registration rate (%) = Registrations ÷ Unique leads × 100</td><td>Compare the share of leads that registered across programs and UTM sources.</td></tr>
               <tr><td>Cost per workable lead</td><td>Spend ÷ Workable leads</td><td>Cost to acquire a lead considered workable in Salesforce.</td></tr>
               <tr><td>Workable rate</td><td>Workable leads ÷ Unique leads</td><td>Share of acquired leads marked workable.</td></tr>
               <tr><td>Registration rate</td><td>Registrations ÷ Unique leads</td><td>Share of acquired leads that registered.</td></tr>
@@ -278,9 +448,24 @@
             </tbody></table></div>
           </article>
           <article class="guide-card">
-            <h3>What the dashboard charts answer</h3>
-            <ul class="guide-list"><li><b>Lead conversion:</b> How many unique leads reached each major outcome.</li><li><b>Lead volume and qualification:</b> Whether lead volume is producing workable leads.</li><li><b>Cost efficiency:</b> How CPL changes over time. Lower CPL means less spend per acquired lead.</li><li><b>Downstream conversions:</b> Whether leads progress to registration and confirmation.</li><li><b>Lead-to-outcome rates:</b> The workable, registration, and confirmed shares of unique leads in each time bucket.</li></ul>
-            <div class="guide-callout">For a long daily date range, trend lines are grouped into weeks so the chart remains readable. Choose a shorter date range for day-by-day detail.</div>
+            <h3>Marketing performance</h3>
+            <p>Compare spend, CPL, and registrations by campaign and program. The Lead Source and Lead Partner tables show how many leads became workable, registered, or confirmed.</p>
+            <p>Narrowing Lead Source, Lead Partner, UTM Source, or Region activates estimated spend. For each campaign-day, multiply its spend by selected unique leads ÷ all unique leads that day in that campaign. Add those allocations, then divide by all selected unique leads to get estimated CPL.</p>
+            <div class="guide-callout">If a campaign spent INR 10,000 in one day and a partner supplied 20 of its 100 unique leads, that partner receives INR 2,000 in estimated spend. Its estimated CPL for that day is INR 100. Platform and agency delivery still shows campaign-level spend, clicks, and CPC.</div>
+          </article>
+          <article class="guide-card">
+            <h3>Enrollment and follow-ups</h3>
+            <ul class="guide-list">
+              <li><b>Workable leads</b> use the Salesforce <i>Is Workable</i> flag. <b>Ever workable</b> uses the separate historical flag.</li>
+              <li><b>Paid enrollments</b> count leads whose Admission Payment Status contains <i>Payment Made</i>. Enrollment readiness shows admission, document, and payment statuses for registered leads.</li>
+              <li><b>Leads needing attention</b> includes leads created at least three days before the latest uploaded date. The widget checks for missing first contact, contact with zero follow-ups, or a latest stage of 1 or earlier. A lead can meet multiple conditions.</li>
+            </ul>
+          </article>
+          <article class="guide-card">
+            <h3>Trends and outlook</h3>
+            <p>The selected-period charts track lead volume, CPL, registrations, confirmations, and conversion rates. Daily views with more than 90 date buckets group the trend points into weeks.</p>
+            <p>The six-month outlook uses the full uploaded history for the selected campaigns and lead filters, including dates outside the selected range. It needs at least seven days with data. Each projected month uses average spend and leads per observed day multiplied by the number of calendar days in that month. Projected registrations and paid enrollments use their historical shares of unique leads.</p>
+            <div class="guide-callout">The outlook names the lead partners included. Hover over or focus a chart point to see its month, value, and whether it is actual or projected.</div>
           </article>
           <article class="guide-card">
             <h3>Lead stages and churn</h3>
@@ -292,7 +477,8 @@
               <tr><td>UTM</td><td>Urchin Tracking Module. Campaign tracking values passed in the lead URL, including source, medium, campaign, content, and term.</td><td>Campaign matching and lead attribution.</td></tr>
               <tr><td>CRM</td><td>Customer Relationship Management system. Here, Salesforce is the CRM source for lead status and outcomes.</td><td>Lead stages, workable status, registrations, confirmation, churn, owners, and follow-ups.</td></tr>
               <tr><td>Impressions</td><td>Number of times an advertisement was shown.</td><td>Platform delivery and CTR.</td></tr>
-              <tr><td>Filters</td><td>Date, reporting bucket, account, program, mapping status, and campaign search.</td><td>Dashboard KPIs, charts, report preview, and Current filtered report download.</td></tr>
+              <tr><td>Filters</td><td>Select a date range, reporting bucket, account, program, lead attributes, mapping status, or campaign.</td><td>The Dashboard, Campaign Report preview, and current filtered download use the selection. The six-month outlook uses the full date history.</td></tr>
+              <tr><td>Lead Source / Lead Partner filters</td><td>Select one or more Salesforce sources or partners.</td><td>The overview shows estimated spend and CPL for the selected leads. Marketing performance explains the allocation.</td></tr>
               <tr><td>Entire uploaded report</td><td>Exports every processed day-and-campaign record.</td><td>Ignores the current filters and display grouping.</td></tr>
             </tbody></table></div>
           </article>
@@ -300,6 +486,7 @@
       </section>
     </section>
   </main>
+  <div id="chartTooltip" class="chart-tooltip hidden" role="status" aria-live="polite"></div>
   <script src="daily.js"></script>
   <script type="application/x-disabled">
     const $ = id => document.getElementById(id);

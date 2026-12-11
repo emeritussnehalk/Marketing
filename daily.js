@@ -1,18 +1,19 @@
 const $ = id => document.getElementById(id);
-const canonicalHeaders = ['Date','Account','Program','Campaign','Mapping status','Currency','Spend','Impressions','Clicks','CTR','CPC','Unique leads created','Workable leads','Reached Stage 1','Reached Stage 2','Reached Stage 3','Reached Stage 4','Reached Stage 5','Reached Stage 6','Reached Stage 7','Applications','Registrations','Confirmed','Webinar registered','Webinar attended','Avg calls','Avg follow-ups','Avg time to contact','Cost per lead','Cost per workable lead','Cost per application','Cost per registration','Lead status mix','UTM sources','Regions','Lead records (raw)','Duplicate lead records'];
-const reportColumnOrder = [0,1,2,3,4,6,5,7,8,9,10,11,35,36,12,20,21,22,28,29,30,31,13,14,15,16,17,18,19,23,24,25,26,27,32,33,34];
+const canonicalHeaders = ['Date','Account','Program','Campaign','Mapping status','Currency','Spend','Impressions','Clicks','CTR','CPC','Unique leads created','Workable leads','Reached Stage 1','Reached Stage 2','Reached Stage 3','Reached Stage 4','Reached Stage 5','Reached Stage 6','Reached Stage 7','Applications','Registrations','Confirmed','Webinar registered','Webinar attended','Avg calls','Avg follow-ups','Avg time to contact','Cost per lead','Cost per workable lead','Cost per application','Cost per registration','Lead status mix','UTM sources','Regions','Lead records (raw)','Duplicate lead records','Lead sources','Lead partners'];
+const reportColumnOrder = [0,1,2,3,37,38,4,6,5,7,8,9,10,11,35,36,12,20,21,22,28,29,30,31,13,14,15,16,17,18,19,23,24,25,26,27,32,33,34];
 const performanceHeaders = reportColumnOrder.map(index => canonicalHeaders[index]);
 const funnelHeaders = ['Date','Account','Campaign','Leads created','Stage 1','Stage 2','Stage 3','Stage 4','Stage 5','Stage 6','Stage 7','Workable leads','Webinar registered','Webinar attended','Avg calls','Avg follow-ups','Avg time to contact','Lead status mix','Regions'];
 let latestModel = null;
 let allRows = [];
 let drilldown = null;
 let reportPage = 1;
-const multiFilterOptions = { accountFilter:[], programFilter:[], mappingFilter:[] };
-const multiFilterValues = { accountFilter:new Set(), programFilter:new Set(), mappingFilter:new Set() };
+const multiFilterOptions = { accountFilter:[], programFilter:[], leadSourceFilter:[], leadPartnerFilter:[], utmSourceFilter:[], regionFilter:[], mappingFilter:[] };
+const multiFilterValues = { accountFilter:new Set(), programFilter:new Set(), leadSourceFilter:new Set(), leadPartnerFilter:new Set(), utmSourceFilter:new Set(), regionFilter:new Set(), mappingFilter:new Set() };
 const AGING_THRESHOLD_DAYS = 3;
 const norm = value => String(value ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
 const key = value => norm(value).replace(/[^a-z0-9]+/g, '');
 const num = value => { const parsed = Number(String(value ?? '').replace(/^"|"$/g, '').replace(/,/g, '').trim()); return Number.isFinite(parsed) ? parsed : 0; };
+const hasFlag = value => { const text = norm(value); return Boolean(text) && !['0','false','no','not workable','non workable','null','n/a'].includes(text); };
 const safeDivide = (numerator, denominator) => denominator ? numerator / denominator : null;
 const valueFrom = (record, fields) => { for (const field of fields) if (record[field] !== undefined && String(record[field]).trim() !== '') return record[field]; return ''; };
 const canonicalProgram = value => ({ 'vit-mba':'VIT-MBA', 'vit-mca':'VIT-MCA', 'vit-msds':'VIT-Data Science', 'vit-data science':'VIT-Data Science' }[norm(value)] || String(value ?? '').trim());
@@ -38,6 +39,13 @@ const dateFromLead = value => normalizeDate(value);
 const dateFromSpend = value => normalizeDate(value);
 const textFromSet = set => [...set].filter(Boolean).join(', ');
 const escapeXml = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[char]));
+const readableDate = value => isIsoDate(value) ? new Intl.DateTimeFormat('en-IN',{day:'2-digit',month:'short',year:'numeric'}).format(dateToLocal(value)) : 'Date not available';
+function uploadedDataCoverage(rows = allRows) {
+  const dates = rows.map(row => row[0]).filter(isIsoDate).sort();
+  if (!dates.length) return { hasData:false, label:'Dates not available', months:0 };
+  const from = dates[0]; const to = dates.at(-1); const [fromYear,fromMonth] = from.split('-').map(Number); const [toYear,toMonth] = to.split('-').map(Number);
+  return { hasData:true, from, to, months:(toYear - fromYear) * 12 + toMonth - fromMonth + 1, label:`${readableDate(from)} to ${readableDate(to)}` };
+}
 
 function parseDelimited(text, delimiter) {
   return text.split(/\r?\n/).filter(Boolean).map(line => {
@@ -122,13 +130,13 @@ function makeModel(spendRows, leadRows) {
     const date = dateFromLead(lead['Original Lead Created Date/Time']); const campaign = String(lead['Utm Campaign'] || '(UTM campaign not provided)').trim(); const groupKey = `${date}|${key(campaign)}`;
     const program = String(programFromLead(lead) || '').trim(); const account = accountFromProgram(program); const group = leadMap.get(groupKey) || newLeadGroup(account); addLead(group, lead); leadMap.set(groupKey, group);
     const referenceNumber = String(lead['Reference Number'] ?? '').trim(); const identity = referenceNumber ? `reference:${referenceNumber}` : `raw:${leadIndex}`; const agingKey = `${groupKey}|${identity}`;
-    const aging = leadAgingMap.get(agingKey) || { groupKey, date, campaign, account, calls:0, followups:0, hasContact:false, latestStage:0 };
+    const aging = leadAgingMap.get(agingKey) || { agingKey, groupKey, date, campaign, account, calls:0, followups:0, hasContact:false, latestStage:0 };
     aging.calls = Math.max(aging.calls, num(lead['Total Calls Attempted'])); aging.followups = Math.max(aging.followups, num(lead['Number of Follow-ups'])); aging.hasContact ||= aging.calls > 0 || Boolean(String(lead['Time Taken to Contact'] ?? '').trim());
     for (let stage = 1; stage <= 7; stage++) if (String(lead[`Lead Stage ${stage}`] ?? '').trim()) aging.latestStage = Math.max(aging.latestStage, stage);
     leadAgingMap.set(agingKey, aging);
-    const salesLead = salesLeadMap.get(agingKey) || { groupKey, date, campaign, account, program, platform:String(lead['Platform'] || '').trim(), agency:String(lead['Utm Agency'] || '').trim(), owner:String(valueFrom(lead,['Lead Owner','First Assigned R.O','First Assigned S.P']) || '').trim(), regionalOffice:String(lead['Regional Office'] || '').trim(), region:String(lead['Region'] || '').trim(), source:String(lead['Utm Source'] || '').trim(), content:String(lead['Utm Content'] || '').trim(), placement:String(lead['Utm Placement'] || '').trim(), status:String(lead['Lead Status'] || '').trim(), subStatus:String(lead['Lead Sub-Status'] || '').trim(), admissionStatus:String(lead['Converted Account: Admission Status'] || '').trim(), documentStatus:String(lead['Converted Account: Document Status'] || '').trim(), paymentStatus:String(lead['Converted Account: Admission Payment Status'] || '').trim(), churned:norm(lead['Churned or Not']) === 'churned', workable:false, application:false, registered:false, confirmed:false, calls:0, followups:0, firstWorkableDate:'', registrationDate:'', latestStage:0 };
-    salesLead.workable ||= num(lead['Is Workable']) > 0; salesLead.application ||= num(lead['Application Submit']) > 0; salesLead.registered ||= num(lead['Registration']) > 0; salesLead.confirmed ||= num(lead['Confirmed']) > 0; salesLead.calls = Math.max(salesLead.calls, num(lead['Total Calls Attempted'])); salesLead.followups = Math.max(salesLead.followups, num(lead['Number of Follow-ups'])); salesLead.firstWorkableDate ||= dateFromLead(lead['First Workble Date/Time']); salesLead.registrationDate ||= dateFromLead(lead['Registration Date']);
-    for (let stage = 1; stage <= 7; stage++) if (String(lead[`Lead Stage ${stage}`] ?? '').trim()) salesLead.latestStage = Math.max(salesLead.latestStage, stage);
+    const salesLead = salesLeadMap.get(agingKey) || { agingKey, groupKey, date, campaign, account, program, platform:String(lead['Platform'] || '').trim(), agency:String(lead['Utm Agency'] || '').trim(), owner:String(valueFrom(lead,['Lead Owner','First Assigned R.O','First Assigned S.P']) || '').trim(), regionalOffice:String(lead['Regional Office'] || '').trim(), region:String(lead['Region'] || '').trim(), source:String(lead['Utm Source'] || '').trim(), leadSource:String(lead['Lead Source'] || '').trim(), leadPartner:String(lead['Lead Partner'] || '').trim(), content:String(lead['Utm Content'] || '').trim(), placement:String(lead['Utm Placement'] || '').trim(), status:String(lead['Lead Status'] || '').trim(), subStatus:String(lead['Lead Sub-Status'] || '').trim(), admissionStatus:String(lead['Converted Account: Admission Status'] || '').trim(), documentStatus:String(lead['Converted Account: Document Status'] || '').trim(), paymentStatus:String(lead['Converted Account: Admission Payment Status'] || '').trim(), churned:norm(lead['Churned or Not']) === 'churned', workable:false, everWorkable:false, application:false, registered:false, confirmed:false, enrolled:false, webinarRegistered:false, webinarAttended:false, calls:0, followups:0, contactTime:null, hasContact:false, firstWorkableDate:'', registrationDate:'', stages:Array(7).fill(false), latestStage:0 };
+    salesLead.leadSource ||= String(lead['Lead Source'] || '').trim(); salesLead.leadPartner ||= String(lead['Lead Partner'] || '').trim(); salesLead.workable ||= num(lead['Is Workable']) > 0; salesLead.everWorkable ||= hasFlag(lead['Ever Workable']); salesLead.application ||= num(lead['Application Submit']) > 0; salesLead.registered ||= num(lead['Registration']) > 0; salesLead.confirmed ||= num(lead['Confirmed']) > 0; salesLead.enrolled ||= norm(lead['Converted Account: Admission Payment Status']).includes('payment made'); salesLead.webinarRegistered ||= num(lead['Is Registered for Webinar']) > 0; salesLead.webinarAttended ||= num(lead['Has Attended Webinar']) > 0; salesLead.calls = Math.max(salesLead.calls, num(lead['Total Calls Attempted'])); salesLead.followups = Math.max(salesLead.followups, num(lead['Number of Follow-ups'])); const contactTime = num(lead['Time Taken to Contact']); if (String(lead['Time Taken to Contact'] ?? '').trim() && (salesLead.contactTime === null || contactTime < salesLead.contactTime)) salesLead.contactTime = contactTime; salesLead.hasContact ||= salesLead.calls > 0 || salesLead.contactTime !== null; salesLead.firstWorkableDate ||= dateFromLead(lead['First Workble Date/Time']); salesLead.registrationDate ||= dateFromLead(lead['Registration Date']);
+    for (let stage = 1; stage <= 7; stage++) if (String(lead[`Lead Stage ${stage}`] ?? '').trim()) { salesLead.stages[stage - 1] = true; salesLead.latestStage = Math.max(salesLead.latestStage, stage); }
     salesLeadMap.set(agingKey, salesLead);
   }
   const performanceRows = []; const funnelRows = [];
@@ -148,9 +156,17 @@ function makeModel(spendRows, leadRows) {
 
 function singleGlanceRows(model) {
   const funnelByKey = new Map(model.funnelRows.map(row => [`${row[0]}|${row[2]}`, row]));
+  const leadDimensionsByKey = new Map();
+  for (const lead of model.analytics?.salesLeads || []) {
+    const dimensions = leadDimensionsByKey.get(lead.groupKey) || { sources:new Set(), partners:new Set() };
+    if (lead.leadSource) dimensions.sources.add(lead.leadSource);
+    if (lead.leadPartner) dimensions.partners.add(lead.leadPartner);
+    leadDimensionsByKey.set(lead.groupKey, dimensions);
+  }
   return model.performanceRows.map(performance => {
     const funnel = funnelByKey.get(`${performance[0]}|${performance[3]}`) || [];
-    return [performance[0], performance[1], performance[2], performance[3], performance[4], performance[5], performance[6], performance[7], performance[8], performance[9], performance[10], performance[11], performance[12], ...(funnel.length ? funnel.slice(4,11) : Array(7).fill(0)), performance[13], performance[14], performance[15], funnel[12] || 0, funnel[13] || 0, funnel[14] ?? null, funnel[15] ?? null, funnel[16] ?? null, performance[16], performance[17], performance[18], performance[19], funnel[17] || '', performance[20], funnel[18] || '', performance[21] || 0, performance[22] || 0];
+    const dimensions = leadDimensionsByKey.get(`${performance[0]}|${key(performance[3])}`) || { sources:new Set(), partners:new Set() };
+    return [performance[0], performance[1], performance[2], performance[3], performance[4], performance[5], performance[6], performance[7], performance[8], performance[9], performance[10], performance[11], performance[12], ...(funnel.length ? funnel.slice(4,11) : Array(7).fill(0)), performance[13], performance[14], performance[15], funnel[12] || 0, funnel[13] || 0, funnel[14] ?? null, funnel[15] ?? null, funnel[16] ?? null, performance[16], performance[17], performance[18], performance[19], funnel[17] || '', performance[20], funnel[18] || '', performance[21] || 0, performance[22] || 0, [...dimensions.sources].sort().join(', '), [...dimensions.partners].sort().join(', ')];
   });
 }
 
@@ -198,9 +214,53 @@ function populateFilters() {
   $('granularityFilter').value = 'day';
   populateMultiSelect('accountFilter', 'All accounts', allRows.map(row => row[1]));
   populateMultiSelect('programFilter', 'All programs', allRows.flatMap(row => String(row[2] || '').split(',').map(value => value.trim())));
+  populateMultiSelect('leadSourceFilter', 'All lead sources', (latestModel?.analytics?.salesLeads || []).map(lead => lead.leadSource));
+  populateMultiSelect('leadPartnerFilter', 'All lead partners', (latestModel?.analytics?.salesLeads || []).map(lead => lead.leadPartner));
+  populateMultiSelect('utmSourceFilter', 'All UTM sources', (latestModel?.analytics?.salesLeads || []).map(lead => lead.source));
+  populateMultiSelect('regionFilter', 'All regions', (latestModel?.analytics?.salesLeads || []).map(lead => lead.region));
   populateMultiSelect('mappingFilter', 'All mapping statuses', allRows.map(row => row[4]));
   $('campaignFilter').value = '';
   drilldown = null;
+}
+
+function filterIsNarrowed(id) {
+  const selected = multiFilterValues[id] || new Set(); const options = multiFilterOptions[id] || [];
+  return Boolean(selected.size) && selected.size < options.length;
+}
+
+function hasLeadDimensionFilters() { return ['leadSourceFilter','leadPartnerFilter','utmSourceFilter','regionFilter'].some(filterIsNarrowed); }
+
+function leadMatchesDimensionFilters(lead) {
+  const sources = multiFilterValues.leadSourceFilter; const partners = multiFilterValues.leadPartnerFilter; const utmSources = multiFilterValues.utmSourceFilter; const regions = multiFilterValues.regionFilter;
+  return (!filterIsNarrowed('leadSourceFilter') || sources.has(lead.leadSource)) && (!filterIsNarrowed('leadPartnerFilter') || partners.has(lead.leadPartner)) && (!filterIsNarrowed('utmSourceFilter') || utmSources.has(lead.source)) && (!filterIsNarrowed('regionFilter') || regions.has(lead.region));
+}
+
+function scopedLeadRecords(dailyRows) {
+  const keys = new Set(dailyRows.map(row => `${row[0]}|${key(row[3])}`));
+  return (latestModel?.analytics?.salesLeads || []).filter(lead => keys.has(lead.groupKey) && leadMatchesDimensionFilters(lead));
+}
+
+function leadMetrics(leads) {
+  const metrics = { leads:leads.length, workable:0, everWorkable:0, applications:0, registrations:0, confirmed:0, enrollments:0, webinarRegistered:0, webinarAttended:0, calls:0, followups:0, contactTotal:0, contactCount:0, stages:Array(7).fill(0), statuses:new Map(), utmSources:new Set(), regions:new Set(), leadSources:new Set(), leadPartners:new Set() };
+  for (const lead of leads) {
+    metrics.workable += lead.workable ? 1 : 0; metrics.everWorkable += lead.everWorkable ? 1 : 0; metrics.applications += lead.application ? 1 : 0; metrics.registrations += lead.registered ? 1 : 0; metrics.confirmed += lead.confirmed ? 1 : 0; metrics.enrollments += lead.enrolled ? 1 : 0; metrics.webinarRegistered += lead.webinarRegistered ? 1 : 0; metrics.webinarAttended += lead.webinarAttended ? 1 : 0; metrics.calls += num(lead.calls); metrics.followups += num(lead.followups);
+    if (lead.contactTime !== null && lead.contactTime !== undefined) { metrics.contactTotal += num(lead.contactTime); metrics.contactCount++; }
+    for (let index = 0; index < 7; index++) if (lead.stages?.[index]) metrics.stages[index]++;
+    if (lead.status) metrics.statuses.set(lead.status, (metrics.statuses.get(lead.status) || 0) + 1);
+    if (lead.source) metrics.utmSources.add(lead.source); if (lead.region) metrics.regions.add(lead.region); if (lead.leadSource) metrics.leadSources.add(lead.leadSource); if (lead.leadPartner) metrics.leadPartners.add(lead.leadPartner);
+  }
+  return metrics;
+}
+
+function applyLeadDimensionFilter(rows) {
+  if (!hasLeadDimensionFilters()) return rows;
+  const selectedLeads = scopedLeadRecords(rows); const byKey = new Map();
+  for (const lead of selectedLeads) { const group = byKey.get(lead.groupKey) || []; group.push(lead); byKey.set(lead.groupKey, group); }
+  return rows.filter(row => byKey.has(`${row[0]}|${key(row[3])}`)).map(row => {
+    const copy = [...row]; const originalLeadCount = num(row[11]); const metrics = leadMetrics(byKey.get(`${row[0]}|${key(row[3])}`) || []); const allocationShare = safeDivide(metrics.leads, originalLeadCount) || 0;
+    copy[6] = num(row[6]) * allocationShare; copy[10] = null; copy[11] = metrics.leads; copy[12] = metrics.workable; metrics.stages.forEach((count,index) => { copy[13 + index] = count; }); copy[20] = metrics.applications; copy[21] = metrics.registrations; copy[22] = metrics.confirmed; copy[23] = metrics.webinarRegistered; copy[24] = metrics.webinarAttended; copy[25] = safeDivide(metrics.calls, metrics.leads); copy[26] = safeDivide(metrics.followups, metrics.leads); copy[27] = safeDivide(metrics.contactTotal, metrics.contactCount); copy[28] = safeDivide(copy[6], metrics.leads); copy[29] = safeDivide(copy[6], metrics.workable); copy[30] = safeDivide(copy[6], metrics.applications); copy[31] = safeDivide(copy[6], metrics.registrations); copy[32] = [...metrics.statuses.entries()].sort((a,b) => b[1] - a[1]).map(([status,count]) => `${status} (${count})`).join('; '); copy[33] = [...metrics.utmSources].sort().join(', '); copy[34] = [...metrics.regions].sort().join(', '); copy[35] = metrics.leads; copy[36] = 0; copy[37] = [...metrics.leadSources].sort().join(', '); copy[38] = [...metrics.leadPartners].sort().join(', ');
+    return copy;
+  });
 }
 
 function periodFor(date, granularity) {
@@ -214,13 +274,13 @@ function aggregateRows(rows, granularity) {
   const groups = new Map(); const additiveIndexes = [6,7,8,11,12,13,14,15,16,17,18,19,20,21,22,23,24,35,36];
   for (const row of rows) {
     const period = periodFor(row[0], granularity); const groupKey = `${period}|${row[1]}|${row[3]}|${row[5]}`;
-    const group = groups.get(groupKey) || { row:[...row], programs:new Set(), mappingStatuses:new Set(), statuses:new Set(), sources:new Set(), regions:new Set(), calls:0, followups:0, contactTotal:0, contactWeight:0 };
+    const group = groups.get(groupKey) || { row:[...row], programs:new Set(), mappingStatuses:new Set(), statuses:new Set(), sources:new Set(), regions:new Set(), leadSources:new Set(), leadPartners:new Set(), calls:0, followups:0, contactTotal:0, contactWeight:0 };
     if (groups.has(groupKey)) additiveIndexes.forEach(index => { group.row[index] += num(row[index]); });
-    group.row[0] = period; String(row[2] || '').split(',').filter(Boolean).forEach(value => group.programs.add(value.trim())); group.mappingStatuses.add(row[4]); String(row[32] || '').split(';').filter(Boolean).forEach(value => group.statuses.add(value.trim())); String(row[33] || '').split(',').filter(Boolean).forEach(value => group.sources.add(value.trim())); String(row[34] || '').split(',').filter(Boolean).forEach(value => group.regions.add(value.trim()));
+    group.row[0] = period; String(row[2] || '').split(',').filter(Boolean).forEach(value => group.programs.add(value.trim())); group.mappingStatuses.add(row[4]); String(row[32] || '').split(';').filter(Boolean).forEach(value => group.statuses.add(value.trim())); String(row[33] || '').split(',').filter(Boolean).forEach(value => group.sources.add(value.trim())); String(row[34] || '').split(',').filter(Boolean).forEach(value => group.regions.add(value.trim())); String(row[37] || '').split(',').filter(Boolean).forEach(value => group.leadSources.add(value.trim())); String(row[38] || '').split(',').filter(Boolean).forEach(value => group.leadPartners.add(value.trim()));
     const leadCount = num(row[11]); group.calls += num(row[25]) * leadCount; group.followups += num(row[26]) * leadCount; if (row[27] !== null && row[27] !== undefined && row[27] !== '') { group.contactTotal += num(row[27]) * leadCount; group.contactWeight += leadCount; }
     groups.set(groupKey, group);
   }
-  return [...groups.values()].map(group => { const row = group.row; row[2] = [...group.programs].join(', '); row[4] = group.mappingStatuses.size === 1 ? [...group.mappingStatuses][0] : 'Partially mapped'; row[9] = safeDivide(num(row[8]),num(row[7])); row[10] = safeDivide(num(row[6]),num(row[8])); row[25] = safeDivide(group.calls,num(row[11])); row[26] = safeDivide(group.followups,num(row[11])); row[27] = safeDivide(group.contactTotal,group.contactWeight); row[28] = safeDivide(num(row[6]),num(row[11])); row[29] = safeDivide(num(row[6]),num(row[12])); row[30] = safeDivide(num(row[6]),num(row[20])); row[31] = safeDivide(num(row[6]),num(row[21])); row[32] = group.statuses.size > 1 ? 'Multiple statuses' : [...group.statuses].join(''); row[33] = [...group.sources].join(', '); row[34] = [...group.regions].join(', '); return row; }).sort((a,b) => String(a[0]).localeCompare(String(b[0])) || num(b[6]) - num(a[6]) || String(a[3]).localeCompare(String(b[3])));
+  return [...groups.values()].map(group => { const row = group.row; row[2] = [...group.programs].join(', '); row[4] = group.mappingStatuses.size === 1 ? [...group.mappingStatuses][0] : 'Partially mapped'; row[9] = safeDivide(num(row[8]),num(row[7])); row[10] = hasLeadDimensionFilters() ? null : safeDivide(num(row[6]),num(row[8])); row[25] = safeDivide(group.calls,num(row[11])); row[26] = safeDivide(group.followups,num(row[11])); row[27] = safeDivide(group.contactTotal,group.contactWeight); row[28] = safeDivide(num(row[6]),num(row[11])); row[29] = safeDivide(num(row[6]),num(row[12])); row[30] = safeDivide(num(row[6]),num(row[20])); row[31] = safeDivide(num(row[6]),num(row[21])); row[32] = group.statuses.size > 1 ? 'Multiple statuses' : [...group.statuses].join(''); row[33] = [...group.sources].join(', '); row[34] = [...group.regions].join(', '); row[37] = [...group.leadSources].join(', '); row[38] = [...group.leadPartners].join(', '); return row; }).sort((a,b) => String(a[0]).localeCompare(String(b[0])) || num(b[6]) - num(a[6]) || String(a[3]).localeCompare(String(b[3])));
 }
 
 function agingKeySet(type) {
@@ -229,33 +289,43 @@ function agingKeySet(type) {
 }
 
 function drillLabel() {
+  if (drilldown === 'enrollments') return 'campaigns with paid enrollments';
   if (drilldown?.startsWith('stage-')) return `campaigns with leads that reached Stage ${drilldown.slice(6)}`;
   return ({ spend:'campaigns with spend', impressions:'campaigns with impressions', clicks:'campaigns with clicks', ctr:'campaigns with delivery', cpc:'campaigns with clicks', leads:'campaigns with leads', workable:'campaigns with workable leads', applications:'campaigns with applications', registrations:'campaigns with registrations', confirmed:'campaigns with confirmed leads', 'aging-contact':`leads with no first contact after ${AGING_THRESHOLD_DAYS}+ days`, 'aging-followup':`contacted leads with no follow-up after ${AGING_THRESHOLD_DAYS}+ days`, 'aging-stage':`leads still at Stage 1 or without a stage update after ${AGING_THRESHOLD_DAYS}+ days` }[drilldown] || 'selected drill-down');
 }
 
 function matchesDrilldown(row) {
-  if (!drilldown) return true;
+  // Enrollment is checked against individual leads after dimension filters are applied.
+  if (!drilldown || drilldown === 'enrollments') return true;
   if (drilldown.startsWith('aging-')) return agingKeySet(drilldown).has(`${row[0]}|${key(row[3])}`);
   if (drilldown.startsWith('stage-')) return num(row[12 + num(drilldown.slice(6))]) > 0;
   return ({ spend:num(row[6]) > 0, impressions:num(row[7]) > 0, clicks:num(row[8]) > 0, ctr:num(row[7]) > 0 && num(row[8]) > 0, cpc:num(row[8]) > 0, leads:num(row[11]) > 0, workable:num(row[12]) > 0, applications:num(row[20]) > 0, registrations:num(row[21]) > 0, confirmed:num(row[22]) > 0 }[drilldown]) || false;
 }
 
-function filteredDailyRows() {
+function filteredDailyRows(options = {}) {
+  const { ignoreDate = false } = options;
   const dateFrom = $('dateFromFilter').value;
   const dateTo = $('dateToFilter').value;
   const accounts = multiFilterValues.accountFilter;
   const programs = multiFilterValues.programFilter;
   const mappings = multiFilterValues.mappingFilter;
   const campaign = norm($('campaignFilter').value);
-  return allRows.filter(row =>
-    (!dateFrom || (isIsoDate(row[0]) && row[0] >= dateFrom)) &&
-    (!dateTo || (isIsoDate(row[0]) && row[0] <= dateTo)) &&
+  const rows = allRows.filter(row =>
+    (ignoreDate || !dateFrom || (isIsoDate(row[0]) && row[0] >= dateFrom)) &&
+    (ignoreDate || !dateTo || (isIsoDate(row[0]) && row[0] <= dateTo)) &&
     (!accounts.size || accounts.has(row[1])) &&
     (!programs.size || String(row[2] || '').split(',').map(value => value.trim()).some(program => programs.has(program))) &&
     (!mappings.size || mappings.has(row[4])) &&
     (!campaign || norm(row[3]).includes(campaign)) &&
     matchesDrilldown(row)
   );
+  const scopedRows = applyLeadDimensionFilter(rows);
+  if (drilldown === 'enrollments') {
+    const paidGroups = new Set(scopedLeadRecords(scopedRows).filter(lead => lead.enrolled).map(lead => lead.groupKey));
+    return scopedRows.filter(row => paidGroups.has(`${row[0]}|${key(row[3])}`));
+  }
+  if (hasLeadDimensionFilters() && drilldown?.startsWith('stage-')) return scopedRows.filter(row => num(row[12 + num(drilldown.slice(6))]) > 0);
+  return scopedRows;
 }
 
 function filteredRows() { return aggregateRows(filteredDailyRows(), $('granularityFilter').value); }
@@ -304,18 +374,15 @@ function chartBuckets(rows, granularity) {
 }
 
 function latestStageTotals(dailyRows) {
-  const selected = new Set(dailyRows.map(row => `${row[0]}|${key(row[3])}`));
+  const leads = scopedLeadRecords(dailyRows);
   const stages = Array(7).fill(0);
-  for (const row of latestModel?.funnelRows || []) {
-    if (!selected.has(`${row[0]}|${key(row[2])}`)) continue;
-    for (let index = 0; index < 7; index++) stages[index] += num(row[19 + index]);
-  }
+  for (const lead of leads) if (lead.latestStage) stages[lead.latestStage - 1]++;
   return stages;
 }
 
 function agingForRows(dailyRows) {
-  const selected = new Set(dailyRows.map(row => `${row[0]}|${key(row[3])}`));
-  const rows = (latestModel?.agingRows || []).filter(row => selected.has(row.groupKey));
+  const selected = new Set(scopedLeadRecords(dailyRows).map(row => row.agingKey));
+  const rows = (latestModel?.agingRows || []).filter(row => selected.has(row.agingKey));
   return {
     total: rows.length,
     firstContact: rows.filter(row => row.firstContactPending).length,
@@ -326,10 +393,10 @@ function agingForRows(dailyRows) {
   };
 }
 
-function topLabels(records, field, limit = 3) {
+function rankedLabels(records, field) {
   const labels = new Map();
   for (const record of records) { const label = String(record[field] || '').trim(); if (label) labels.set(label, (labels.get(label) || 0) + 1); }
-  return [...labels.entries()].sort((a,b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0,limit);
+  return [...labels.entries()].sort((a,b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 
 function readableChurnReason(label) {
@@ -339,7 +406,7 @@ function readableChurnReason(label) {
 function sourceAnalytics(dailyRows) {
   const keys = new Set(dailyRows.map(row => `${row[0]}|${key(row[3])}`));
   const spendRecords = (latestModel?.analytics?.spendRecords || []).filter(record => keys.has(record.groupKey));
-  const leads = (latestModel?.analytics?.salesLeads || []).filter(record => keys.has(record.groupKey));
+  const leads = (latestModel?.analytics?.salesLeads || []).filter(record => keys.has(record.groupKey) && leadMatchesDimensionFilters(record));
   const delivery = new Map();
   for (const record of spendRecords) {
     const platform = record.platform || 'Unspecified platform'; const agency = record.agency || 'Unspecified agency'; const groupKey = `${platform}|${agency}`;
@@ -353,21 +420,36 @@ function sourceAnalytics(dailyRows) {
   }
   const churned = leads.filter(lead => lead.churned);
   const registered = leads.filter(lead => lead.registered);
-  const enrollmentLabels = field => topLabels(registered, field, 4);
+  const enrollmentLabels = field => rankedLabels(registered, field);
+  const leadDimensionSummary = field => {
+    const groups = new Map();
+    for (const lead of leads) {
+      const label = String(lead[field] || 'Not recorded').trim() || 'Not recorded'; const group = groups.get(label) || { label, leads:0, workable:0, everWorkable:0, registrations:0, confirmed:0, enrollments:0, churned:0 };
+      group.leads++; group.workable += lead.workable ? 1 : 0; group.everWorkable += lead.everWorkable ? 1 : 0; group.registrations += lead.registered ? 1 : 0; group.confirmed += lead.confirmed ? 1 : 0; group.enrollments += lead.enrolled ? 1 : 0; group.churned += lead.churned ? 1 : 0; groups.set(label, group);
+    }
+    return [...groups.values()].sort((a,b) => b.confirmed - a.confirmed || b.registrations - a.registrations || b.leads - a.leads || a.label.localeCompare(b.label));
+  };
   return {
     spendRecords,
     leads,
-    delivery:[...delivery.values()].sort((a,b) => b.spend - a.spend).slice(0,5),
-    owners:[...owners.values()].sort((a,b) => b.confirmed - a.confirmed || b.registrations - a.registrations || b.workable - a.workable || b.leads - a.leads).slice(0,5),
+    metrics:leadMetrics(leads),
+    delivery:[...delivery.values()].sort((a,b) => b.spend - a.spend),
+    owners:[...owners.values()].sort((a,b) => b.confirmed - a.confirmed || b.registrations - a.registrations || b.workable - a.workable || b.leads - a.leads),
     churned,
-    churnReasons:topLabels(churned, 'subStatus', 3),
+    churnReasons:rankedLabels(churned, 'subStatus'),
     churnCommentsRequired:churned.filter(lead => /comments required/i.test(lead.subStatus)).length,
-    statusMix:topLabels(leads, 'status', 3),
+    statusMix:rankedLabels(leads, 'status').slice(0,3),
     registered,
     confirmed:leads.filter(lead => lead.confirmed),
     admission:enrollmentLabels('admissionStatus'),
     documents:enrollmentLabels('documentStatus'),
-    payments:enrollmentLabels('paymentStatus')
+    payments:enrollmentLabels('paymentStatus'),
+    leadSources:leadDimensionSummary('leadSource'),
+    leadPartners:leadDimensionSummary('leadPartner'),
+    utmSources:leadDimensionSummary('source'),
+    regions:leadDimensionSummary('region'),
+    regionalOffices:leadDimensionSummary('regionalOffice'),
+    statusBreakdown:leadDimensionSummary('status').sort((a,b) => b.leads - a.leads || a.label.localeCompare(b.label))
   };
 }
 
@@ -393,16 +475,116 @@ function multiSparkline(series, label) {
   return `<svg class="trend-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeXml(label)}">${activeSeries.map(lineFor).join('')}</svg>`;
 }
 
-function renderDashboard(rows, total, scopedDailyRows) {
+function programCohortRows(dailyRows) {
+  const groups = new Map();
+  for (const row of dailyRows) {
+    const programs = String(row[2] || 'Unmapped program').split(',').map(value => value.trim()).filter(Boolean);
+    for (const program of programs.length ? programs : ['Unmapped program']) {
+      const group = groups.get(program) || { program, spend:0, leads:0, workable:0, registrations:0, confirmed:0, enrollments:0 };
+      group.spend += num(row[6]); group.leads += num(row[11]); group.workable += num(row[12]); group.registrations += num(row[21]); group.confirmed += num(row[22]); groups.set(program, group);
+    }
+  }
+  const scopedLeads = scopedLeadRecords(dailyRows);
+  for (const group of groups.values()) group.enrollments = scopedLeads.filter(lead => (lead.program || 'Unmapped program') === group.program && lead.enrolled).length;
+  return [...groups.values()].sort((a,b) => b.leads - a.leads || a.program.localeCompare(b.program));
+}
+
+function average(values) { return values.length ? values.reduce((sum,value) => sum + num(value),0) / values.length : 0; }
+function dailyOutcomeSeries(dailyRows) {
+  const keys = new Set(dailyRows.map(row => `${row[0]}|${key(row[3])}`));
+  const daily = new Map();
+  for (const row of dailyRows) if (isIsoDate(row[0])) {
+    const group = daily.get(row[0]) || { date:row[0], spend:0, leads:0, registrations:0, enrollments:0 };
+    group.spend += num(row[6]); group.leads += num(row[11]); group.registrations += num(row[21]); daily.set(row[0], group);
+  }
+  for (const lead of (latestModel?.analytics?.salesLeads || [])) if (keys.has(lead.groupKey) && leadMatchesDimensionFilters(lead) && isIsoDate(lead.date) && lead.enrolled) {
+    const group = daily.get(lead.date) || { date:lead.date, spend:0, leads:0, registrations:0, enrollments:0 }; group.enrollments++; daily.set(lead.date, group);
+  }
+  return [...daily.values()].sort((a,b) => a.date.localeCompare(b.date));
+}
+
+function monthKey(date) { return String(date || '').slice(0,7); }
+function nextMonthKey(value) { const [year, month] = String(value).split('-').map(Number); return `${month === 12 ? year + 1 : year}-${String(month === 12 ? 1 : month + 1).padStart(2,'0')}`; }
+function daysInMonth(value) { const [year, month] = String(value).split('-').map(Number); return new Date(year, month, 0).getDate(); }
+function monthLabel(value) { const [year, month] = String(value).split('-').map(Number); return new Intl.DateTimeFormat('en-IN',{month:'short',year:'2-digit'}).format(new Date(year, month - 1, 1)); }
+
+function sixMonthOutlook(dailyRows) {
+  const daily = dailyOutcomeSeries(dailyRows); const months = 6;
+  if (daily.length < 7) return { ready:false, actual:[], forecast:[], months };
+  const actualMap = new Map();
+  for (const row of daily) {
+    const key = monthKey(row.date); const bucket = actualMap.get(key) || { month:key, spend:0, leads:0, registrations:0, enrollments:0 };
+    bucket.spend += num(row.spend); bucket.leads += num(row.leads); bucket.registrations += num(row.registrations); bucket.enrollments += num(row.enrollments); actualMap.set(key,bucket);
+  }
+  const actual = [...actualMap.values()].sort((a,b) => a.month.localeCompare(b.month));
+  const leadRate = average(daily.map(row => row.leads)); const spendRate = average(daily.map(row => row.spend));
+  const allHistoryLeads = daily.reduce((sum,row) => sum + row.leads,0); const registrationRate = safeDivide(daily.reduce((sum,row) => sum + row.registrations,0),allHistoryLeads) || 0; const enrollmentRate = safeDivide(daily.reduce((sum,row) => sum + row.enrollments,0),allHistoryLeads) || 0;
+  const forecast = []; let forecastMonth = nextMonthKey(actual.at(-1)?.month);
+  for (let index = 0; index < months; index++) {
+    const days = daysInMonth(forecastMonth); const leads = leadRate * days;
+    forecast.push({ month:forecastMonth, spend:spendRate * days, leads, registrations:leads * registrationRate, enrollments:leads * enrollmentRate });
+    forecastMonth = nextMonthKey(forecastMonth);
+  }
+  return { ready:true, actual, forecast, months, asOf:daily.at(-1)?.date || '', allocatedSpend:hasLeadDimensionFilters() };
+}
+
+function historicalForecastChart(outlook, metric, color, label) {
+  if (!outlook.ready) return '<div class="forecast-empty">At least seven dated observations are needed to build a six-month outlook.</div>';
+  const actual = outlook.actual; const forecast = outlook.forecast; const all = [...actual,...forecast]; const width = 640; const height = 190; const pad = { top:22, right:18, bottom:30, left:18 }; const chartWidth = width - pad.left - pad.right; const chartHeight = height - pad.top - pad.bottom;
+  const values = all.map(row => num(row[metric])); const max = Math.max(...values,1); const x = index => pad.left + (all.length === 1 ? chartWidth / 2 : index * chartWidth / (all.length - 1)); const y = value => pad.top + chartHeight - num(value) / max * chartHeight;
+  const pointString = rows => rows.map(row => `${x(all.indexOf(row))},${y(row[metric])}`).join(' ');
+  const actualPoints = pointString(actual); const forecastPoints = pointString([actual.at(-1),...forecast]); const separator = x(Math.max(actual.length - 1,0)); const last = all.at(-1);
+  const labels = [[0,actual[0]],[Math.max(actual.length - 1,0),actual.at(-1)],[all.length - 1,last]].filter((item,index,array) => index === 0 || item[0] !== array[index - 1][0]).map(([index,row]) => `<text x="${x(index)}" y="${height - 8}" text-anchor="${index === 0 ? 'start' : index === all.length - 1 ? 'end' : 'middle'}">${escapeXml(monthLabel(row.month))}</text>`).join('');
+  const valueText = value => metric === 'spend' ? currency(value) : Math.round(num(value)).toLocaleString('en-IN');
+  const hitPoints = all.map((row,index) => { const series = index < actual.length ? 'Actual uploaded data' : 'Projected monthly trend'; const month = monthLabel(row.month); const value = valueText(row[metric]); return `<circle class="forecast-hit" cx="${x(index)}" cy="${y(row[metric])}" r="10" style="--point-color:${color}" data-chart-month="${escapeXml(month)}" data-chart-label="${escapeXml(label)}" data-chart-value="${escapeXml(value)}" data-chart-series="${escapeXml(series)}" tabindex="0" role="graphics-symbol" aria-label="${escapeXml(`${month}, ${series}, ${label}: ${value}`)}"/>`; }).join('');
+  return `<svg class="forecast-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeXml(label)} showing actual uploaded history and six-month projection"><line class="forecast-grid" x1="${pad.left}" y1="${y(max / 2)}" x2="${width - pad.right}" y2="${y(max / 2)}"/><line class="forecast-divider" x1="${separator}" y1="${pad.top}" x2="${separator}" y2="${pad.top + chartHeight}"/><text class="forecast-zone" x="${pad.left}" y="14">ACTUAL</text><text class="forecast-zone" x="${Math.min(separator + 10,width - 90)}" y="14">6-MONTH OUTLOOK</text><polyline class="forecast-actual" fill="none" stroke="${color}" points="${actualPoints}"/><polyline class="forecast-projected" fill="none" stroke="${color}" points="${forecastPoints}"/><circle cx="${x(actual.length - 1)}" cy="${y(actual.at(-1)[metric])}" r="4" fill="${color}"/><circle cx="${x(all.length - 1)}" cy="${y(last[metric])}" r="4" fill="#fff" stroke="${color}" stroke-width="2.5"/>${hitPoints}${labels}</svg>`;
+}
+
+function dashboardMetric(label, value, note, drill) {
+  const content = `<span>${escapeXml(label)}</span><strong>${escapeXml(value)}</strong><small>${escapeXml(note)}</small>`;
+  if (!drill) return `<div class="summary-metric">${content}</div>`;
+  return `<button type="button" class="summary-metric drillable" data-drill="${drill}" title="View related campaigns">${content}</button>`;
+}
+
+function outlookCard(outlook) {
+  if (!outlook.ready) {
+    return '<article class="insight-card"><h3>Six-month outlook</h3><p>A projection needs at least seven days of activity in the uploaded history for this selection.</p></article>';
+  }
+  const partners = multiFilterValues.leadPartnerFilter;
+  const allPartners = !partners.size || partners.size === multiFilterOptions.leadPartnerFilter.length;
+  const partnerScope = allPartners ? 'All lead partners' : [...partners].join(', ');
+  const totals = { leads:0, spend:0, registrations:0, enrollments:0 };
+  for (const month of outlook.forecast) {
+    for (const metric of Object.keys(totals)) totals[metric] += num(month[metric]);
+  }
+  const forecastCpl = safeDivide(totals.spend, totals.leads);
+  const charts = [
+    ['leads', 'Unique leads', '#2f80ed'],
+    ['spend', outlook.allocatedSpend ? 'Estimated spend' : 'Spend', '#b56a00'],
+    ['registrations', 'Registrations', '#008f52']
+  ];
+  return `<article class="insight-card history-outlook-card">
+    <h3>Six-month outlook</h3>
+    <p>${escapeXml(partnerScope)} · Uses the full uploaded history for the selected campaigns and lead filters, regardless of the date range.</p>
+    <div class="forecast-charts">${charts.map(([metric, label, color]) => {
+      const value = metric === 'spend' ? currency(totals.spend) : Math.round(totals[metric]).toLocaleString('en-IN');
+      return `<section><h4>${label}</h4><strong class="forecast-value">${value}</strong><small>Projected over six months</small>
+        ${historicalForecastChart(outlook, metric, color, 'Monthly ' + label.toLowerCase())}</section>`;
+    }).join('')}</div>
+    <div class="outlook-footer"><div class="forecast-key"><span class="actual-key">Uploaded actuals</span><span class="projected-key">Monthly projection</span></div>
+    <p>Projected paid enrollments <b>${Math.round(totals.enrollments).toLocaleString('en-IN')}</b> · Projected CPL <b>${forecastCpl === null ? '—' : currency(forecastCpl)}</b></p></div>
+  </article>`;
+}
+
+function renderDashboard(rows, total, scopedDailyRows, historyDailyRows) {
   const granularity = $('granularityFilter').value;
-  const granularityLabel = ({ day:'Daily', week:'Weekly', month:'Monthly' }[granularity] || 'Daily');
   const campaignData = aggregateCampaigns(rows);
-  const campaignRows = campaignData.filter(campaign => campaign.spend > 0).sort((a,b) => b.registrations - a.registrations || b.leads - a.leads || b.spend - a.spend).slice(0,5);
+  const campaignRows = campaignData.filter(campaign => campaign.spend > 0).sort((a,b) => b.registrations - a.registrations || b.leads - a.leads || b.spend - a.spend);
   const periodRows = aggregateDates(rows);
-  const selectedDates = aggregateDates(scopedDailyRows);
   const latestStages = latestStageTotals(scopedDailyRows);
   const aging = agingForRows(scopedDailyRows);
   const sourceData = sourceAnalytics(scopedDailyRows);
+  const leadScoped = hasLeadDimensionFilters();
   const stageMaximum = Math.max(...latestStages, 1);
   const mapping = {
     matched: scopedDailyRows.filter(row => row[4] === 'Campaign matched'),
@@ -413,13 +595,13 @@ function renderDashboard(rows, total, scopedDailyRows) {
   const confirmed = rows.reduce((sum,row) => sum + num(row[22]),0);
   const averageCalls = safeDivide(rows.reduce((sum,row) => sum + num(row[25]) * num(row[11]),0), total.leads);
   const averageFollowups = safeDivide(rows.reduce((sum,row) => sum + num(row[26]) * num(row[11]),0), total.leads);
-  const dateRange = selectedDates.length ? `${selectedDates[0].date}${selectedDates.length > 1 ? ` to ${selectedDates.at(-1).date}` : ''}` : 'No dates in this selection';
   const mappingRate = percentage(safeDivide(mapping.matched.length, scopedDailyRows.length));
   const unmatchedSpend = mapping.spendOnly.reduce((sum,row) => sum + num(row[6]),0);
   const leadOnlyLeads = mapping.leadOnly.reduce((sum,row) => sum + num(row[11]),0);
-  const pipeline = [['Unique leads',total.leads,'leads'],['Workable leads',total.workable,'workable'],['Applications',applications,'applications'],['Registrations',total.registrations,'registrations'],['Confirmed',confirmed,'confirmed']];
+  const pipeline = [['Unique leads',total.leads,'leads'],['Workable leads',total.workable,'workable'],['Applications',applications,'applications'],['Registrations',total.registrations,'registrations'],['Confirmed',confirmed,'confirmed'],['Paid enrollments',sourceData.metrics.enrollments,'enrollments']];
   const chartData = chartBuckets(periodRows, granularity); const chartRows = chartData.rows;
   const periodName = ({ day:'daily', week:'weekly', month:'monthly' }[chartData.label] || 'daily');
+  const trendAxis = chartRows.length ? `<div class="trend-axis"><span>${escapeXml(chartRows[0].date)}</span><span>${chartRows.length > 1 ? escapeXml(chartRows.at(-1).date) : ''}</span></div>` : '';
   const trendExplanation = chartData.adapted ? `The selected range is long, so daily activity is grouped into weekly buckets for a readable trend.` : `Each point represents one ${periodName} bucket.`;
   const cplTrend = chartRows.map(row => row.leads ? row.spend / row.leads : 0);
   const workableRates = chartRows.map(row => safeDivide(row.workable,row.leads) || 0);
@@ -433,58 +615,64 @@ function renderDashboard(rows, total, scopedDailyRows) {
   const enrollmentGroups = [['Admission',sourceData.admission],['Documents',sourceData.documents],['Payment',sourceData.payments]].filter(([,entries]) => entries.length);
   const enrollmentList = enrollmentGroups.length ? enrollmentGroups.map(([label,entries]) => `<div class="insight-list-row"><span><b>${escapeXml(label)}</b><small>${entries.map(([entry,count]) => `${escapeXml(entry)} (${count.toLocaleString('en-IN')})`).join(', ')}</small></span><strong>${entries.reduce((sum,[,count]) => sum + count,0).toLocaleString('en-IN')}</strong></div>`).join('') : '<p class="note">Admission, document, and payment statuses are not available for registrations in this view.</p>';
   const agingReference = aging.referenceDate ? `Older leads that may need a sales action. Included when created at least ${AGING_THRESHOLD_DAYS} days before ${aging.referenceDate}. Stage status shows the latest Salesforce update.` : `Older leads that may need a sales action.`;
+  const dimensionTable = (items, label) => items.length ? items.map(row => `<tr><td>${escapeXml(row.label)}</td><td>${row.leads.toLocaleString('en-IN')}</td><td>${percentage(safeDivide(row.workable,row.leads))}</td><td>${row.registrations.toLocaleString('en-IN')}</td><td>${row.confirmed.toLocaleString('en-IN')}</td></tr>`).join('') : `<tr><td colspan="5">No ${label.toLowerCase()} values are available in this view.</td></tr>`;
+  const programs = programCohortRows(scopedDailyRows);
+  const programRows = programs.map(row => `<tr><td><b>${escapeXml(row.program)}</b></td><td>${currency(row.spend)}</td><td>${Math.round(row.leads).toLocaleString('en-IN')}</td><td>${Math.round(row.workable).toLocaleString('en-IN')}</td><td>${Math.round(row.registrations).toLocaleString('en-IN')}</td><td>${percentage(safeDivide(row.registrations,row.leads))}</td></tr>`).join('') || '<tr><td colspan="6">No program data is available for the current filters.</td></tr>';
+  const channelRows = sourceData.utmSources.map(row => `<tr><td>${escapeXml(row.label)}</td><td>${row.leads.toLocaleString('en-IN')}</td><td>${percentage(safeDivide(row.everWorkable,row.leads))}</td><td>${percentage(safeDivide(row.registrations,row.leads))}</td><td>${row.registrations.toLocaleString('en-IN')}</td></tr>`).join('') || '<tr><td colspan="5">No UTM source data is available.</td></tr>';
+  const statusRows = sourceData.statusBreakdown.map(row => `<div class="status-health-row"><span>${escapeXml(row.label)}</span><i><b style="width:${total.leads ? row.leads / total.leads * 100 : 0}%"></b></i><strong>${row.leads.toLocaleString('en-IN')}</strong><em>${percentage(safeDivide(row.leads,total.leads))}</em></div>`).join('') || '<p class="note">No lead-status data is available.</p>';
+  const regionalRows = sourceData.regionalOffices.map(row => `<div class="insight-list-row"><span><b>${escapeXml(row.label)}</b><small>${row.leads.toLocaleString('en-IN')} leads · ${row.workable.toLocaleString('en-IN')} currently workable</small></span><strong>${row.registrations.toLocaleString('en-IN')}</strong></div>`).join('') || '<p class="note">No Regional Office data is available.</p>';
+  const count = value => num(value).toLocaleString('en-IN');
+  const coverage = uploadedDataCoverage();
+  const selection = uploadedDataCoverage(scopedDailyRows);
+  const samePeriod = selection.hasData && selection.from === coverage.from && selection.to === coverage.to;
+  const uploadedPeriod = coverage.hasData ? `Uploaded ${coverage.label} · ${coverage.months} calendar months` : 'Upload dates unavailable';
+  $('dashboardPeriod').textContent = samePeriod ? uploadedPeriod : `${uploadedPeriod} · Selected ${selection.label}`;
+  const cpl = safeDivide(total.spend, total.leads);
+  const spendValue = total.spend.toLocaleString('en-IN', { minimumFractionDigits:2, maximumFractionDigits:2 });
+  $('kpis').innerHTML = [
+    dashboardMetric(leadScoped ? 'Estimated spend (INR)' : 'Total Spend (INR)', spendValue, leadScoped ? 'Allocated by lead share' : 'Campaign spend', 'spend'),
+    dashboardMetric('Paid enrollments', count(sourceData.metrics.enrollments), 'Payment made', 'enrollments'),
+    dashboardMetric('Unique leads', count(total.leads), 'After deduplication', 'leads'),
+    dashboardMetric(leadScoped ? 'Estimated CPL' : 'Cost per lead', cpl === null ? '—' : currency(cpl), 'Spend ÷ unique leads'),
+    dashboardMetric('Workable leads', count(total.workable), percentage(safeDivide(total.workable,total.leads)) + ' of leads', 'workable'),
+    dashboardMetric('Registrations', count(total.registrations), percentage(safeDivide(total.registrations,total.leads)) + ' of leads', 'registrations')
+  ].join('');
+  const deliveryMetrics = [
+    ['Impressions', count(total.impressions), 'impressions'],
+    ['Clicks', count(total.clicks), 'clicks'],
+    ['CTR', total.impressions ? (100 * total.clicks / total.impressions).toFixed(2) + '%' : '—', 'ctr'],
+    [leadScoped ? 'CPC (campaign scope)' : 'CPC', !leadScoped && total.clicks ? currency(total.spend / total.clicks) : '—', 'cpc']
+  ];
+  const dimensionCard = (label, items) => `<article class="insight-card">
+    <h3>By lead ${label}</h3><div class="table-wrap" role="region" aria-label="By lead ${label}" tabindex="0"><table class="ranking">
+    <thead><tr><th>${label === 'source' ? 'Source' : 'Partner'}</th><th>Leads</th><th>Workable rate</th><th>Registered</th><th>Confirmed</th></tr></thead>
+    <tbody>${dimensionTable(items, label)}</tbody></table></div></article>`;
   $('dashboardContent').innerHTML = `
-    <section class="dashboard-context">
-      <p><strong>${granularityLabel} scope:</strong> ${escapeXml(dateRange)}. Click a KPI, lead stage, or campaign to open the filtered Campaign report.</p>
-      <div class="context-pills"><span class="context-pill">${total.leads.toLocaleString('en-IN')} unique leads</span><span class="context-pill good">${mappingRate} UTM matched</span><span class="context-pill">${total.duplicateLeadRecords.toLocaleString('en-IN')} duplicates removed</span></div>
+    <section class="analysis-section" id="channelsSection" aria-labelledby="channelsTitle">
+      <h2 id="channelsTitle">Marketing performance</h2>
+      <div class="widget-grid">
+      <article class="insight-card">
+        <h3>Paid campaign performance</h3><p>Ranked by registrations, then leads and spend. Select a campaign to open its report.</p>
+        <div class="table-wrap" role="region" aria-label="Paid campaign performance" tabindex="0"><table class="ranking"><thead><tr><th>Campaign</th><th>${leadScoped ? 'Estimated spend' : 'Spend'}</th><th>Unique leads</th><th>Workable</th><th>Registrations</th><th>${leadScoped ? 'Estimated CPL' : 'CPL'}</th></tr></thead><tbody>${ranking}</tbody></table></div>${leadScoped ? '<p class="inline-note">Estimated spend is apportioned by the selected leads ÷ all unique leads for each campaign-day.</p>' : ''}
+      </article>
+      <article class="insight-card"><h3>Program performance</h3><p>Actual spend, lead volume, workability, and registrations by program.</p><div class="table-wrap" role="region" aria-label="Program performance" tabindex="0"><table class="cohort-table"><thead><tr><th>Program</th><th>${leadScoped ? 'Estimated spend' : 'Spend'}</th><th>Leads</th><th>Workable</th><th>Registrations</th><th>L2PA</th></tr></thead><tbody>${programRows}</tbody></table></div></article>
+      <article class="insight-card"><h3>Channel quality and conversion</h3><p>Lead outcomes by UTM source.</p><div class="table-wrap" role="region" aria-label="Channel quality and conversion" tabindex="0"><table class="cohort-table"><thead><tr><th>UTM source</th><th>Leads</th><th>Ever workable</th><th>L2PA</th><th>Registrations</th></tr></thead><tbody>${channelRows}</tbody></table></div></article>
+      <article class="insight-card">
+        <h3>Platform and agency delivery</h3><p>${leadScoped ? 'Campaign delivery is shown in full because impressions, clicks, and platform spend are not directly attributed to individual lead dimensions.' : 'Spend delivery only. Lead outcomes remain at campaign level to prevent duplicate attribution across ad groups.'}</p>
+        <div class="delivery-metrics">${deliveryMetrics.map(([label, value, drill]) => `<button type="button" data-drill="${drill}"><span>${label}</span><strong>${value}</strong></button>`).join('')}</div>
+        <div class="table-wrap" role="region" aria-label="Platform and agency delivery" tabindex="0"><table class="ranking"><thead><tr><th>Platform / agency</th><th>${leadScoped ? 'Campaign spend' : 'Spend'}</th><th>Clicks</th><th>CTR</th><th>CPC</th></tr></thead><tbody>${delivery}</tbody></table></div>
+      </article>
+        ${dimensionCard('source', sourceData.leadSources)}
+        ${dimensionCard('partner', sourceData.leadPartners)}
+      </div>
+      <div class="engagement-summary">
+        <span>${leadScoped ? 'Estimated cost' : 'Cost'} per workable lead <b>${total.workable ? currency(total.spend / total.workable) : '—'}</b></span>
+        <span>Ever workable <b>${count(sourceData.metrics.everWorkable)} · ${percentage(safeDivide(sourceData.metrics.everWorkable,total.leads))}</b></span>
+      </div>
     </section>
-    <div class="dashboard-column primary">
-      <article class="insight-card">
-        <h3>Lead conversion</h3><p>How unique leads progress through the enrolled-student journey.</p>
-        <div class="funnel">${pipeline.map(([label,value,drill]) => `<button type="button" class="funnel-row drillable" data-drill="${drill}" aria-label="Show ${escapeXml(label)} in the Campaign report"><span>${label}</span><span class="funnel-track"><i class="funnel-fill" style="width:${total.leads ? Math.max(0,(value / total.leads) * 100) : 0}%"></i></span><strong>${num(value).toLocaleString('en-IN')}</strong><em>${percentage(safeDivide(value,total.leads))}</em></button>`).join('')}</div>
-      </article>
-      <article class="insight-card">
-        <h3>Platform and agency delivery</h3><p>Spend delivery only. Lead outcomes remain at campaign level to prevent duplicate attribution across ad groups.</p>
-        <div class="table-wrap"><table class="ranking"><thead><tr><th>Platform / agency</th><th>Spend</th><th>Clicks</th><th>CTR</th><th>CPC</th></tr></thead><tbody>${delivery}</tbody></table></div>
-      </article>
-      <article class="insight-card">
-        <h3>Paid campaign performance</h3><p>Click a campaign to inspect its selected date range and source metrics.</p>
-        <div class="table-wrap"><table class="ranking"><thead><tr><th>Campaign</th><th>Spend</th><th>Unique leads</th><th>Workable</th><th>Registrations</th><th>CPL</th></tr></thead><tbody>${ranking}</tbody></table></div>
-      </article>
-      <article class="insight-card">
-        <h3>Performance trends</h3><p>${escapeXml(dateRange)}. ${trendExplanation}</p>
-        <div class="trend-grid">
-          <div class="trend"><label>Lead volume and qualification</label><strong>${total.leads.toLocaleString('en-IN')} <small>leads · ${total.workable.toLocaleString('en-IN')} workable</small></strong><div class="trend-legend"><span class="blue">All leads</span><span class="green">Workable leads</span></div>${multiSparkline([{ points:chartRows.map(row => row.leads), color:'#376da5' },{ points:chartRows.map(row => row.workable), color:'#008f52' }], 'Lead volume and workable-lead trend')}<p class="trend-caption">${percentage(safeDivide(total.workable,total.leads))} of acquired leads are workable.</p></div>
-          <div class="trend"><label>Cost efficiency</label><strong>${total.leads ? currency(total.spend / total.leads) : '—'}</strong><div class="trend-legend"><span class="amber">Cost per acquired lead</span></div>${multiSparkline([{ points:cplTrend, color:'#b56a00' }], 'Cost per lead trend')}<p class="trend-caption">Lower is better. CPL equals spend ÷ unique leads in each ${periodName} bucket.</p></div>
-          <div class="trend"><label>Downstream conversions</label><strong>${total.registrations.toLocaleString('en-IN')} <small>registered · ${confirmed.toLocaleString('en-IN')} confirmed</small></strong><div class="trend-legend"><span class="green">Registered</span><span class="purple">Confirmed</span></div>${multiSparkline([{ points:chartRows.map(row => row.registrations), color:'#008f52' },{ points:chartRows.map(row => row.confirmed), color:'#7654a6' }], 'Registrations and confirmed leads trend')}<p class="trend-caption">Shows how many acquired leads progressed beyond the initial enquiry.</p></div>
-          <div class="trend"><label>Lead-to-outcome rates</label><strong>${percentage(safeDivide(total.workable,total.leads))} <small>workable rate</small></strong><div class="trend-legend"><span class="green">Workable</span><span class="blue">Registered</span><span class="purple">Confirmed</span></div>${multiSparkline([{ points:workableRates, color:'#008f52' },{ points:registrationRates, color:'#376da5' },{ points:confirmationRates, color:'#7654a6' }], 'Workable, registration, and confirmed conversion-rate trend')}<p class="trend-caption">Each rate uses unique leads in the same ${periodName} bucket as its denominator.</p></div>
-        </div>
-      </article>
-    </div>
-    <div class="dashboard-column secondary">
-      <article class="insight-card">
-        <h3>Lead quality and cost</h3><p>Acquisition efficiency and engagement across the selected lead set.</p>
-        <div class="metric-list">
-          <div><span>Workable rate</span><strong>${percentage(safeDivide(total.workable,total.leads))}</strong></div>
-          <div><span>Registration rate</span><strong>${percentage(safeDivide(total.registrations,total.leads))}</strong></div>
-          <div><span>Avg calls / lead</span><strong>${averageCalls === null ? '-' : averageCalls.toFixed(1)}</strong></div>
-          <div><span>Avg follow-ups / lead</span><strong>${averageFollowups === null ? '-' : averageFollowups.toFixed(1)}</strong></div>
-          <div><span>Cost per lead</span><strong>${total.leads ? currency(total.spend / total.leads) : '-'}</strong></div>
-          <div><span>Cost per workable</span><strong>${total.workable ? currency(total.spend / total.workable) : '-'}</strong></div>
-        </div>
-      </article>
-      <article class="insight-card">
-        <h3>Sales conversion and ownership</h3><p>Top owners ranked by confirmed, registrations, workable leads, and volume. The number at right is confirmed leads.</p>
-        <div class="insight-list">${ownerList}</div>
-      </article>
-      <article class="insight-card">
-        <h3>Why leads were marked as churned</h3><p>${sourceData.churned.length.toLocaleString('en-IN')} leads (${percentage(safeDivide(sourceData.churned.length,sourceData.leads.length))}) are marked Churned. The list shows the most common CRM lead sub-statuses.</p>
-        <div class="insight-list">${churnReview}${churnReasons}</div>
-      </article>
-      <article class="insight-card">
-        <h3>Enrollment readiness</h3><p>${sourceData.registered.length.toLocaleString('en-IN')} registered leads and ${sourceData.confirmed.length.toLocaleString('en-IN')} confirmed leads. Statuses are shown only for registered leads.</p>
-        <div class="insight-list">${enrollmentList}</div>
-      </article>
+    <section class="analysis-section" id="funnelSection" aria-labelledby="funnelTitle">
+      <h2 id="funnelTitle">Enrollment and follow-ups</h2>
+      <div class="widget-grid">
       <article class="insight-card">
         <h3>Leads needing attention</h3><p>${escapeXml(agingReference)}</p>
         <div class="attention-list">
@@ -492,16 +680,69 @@ function renderDashboard(rows, total, scopedDailyRows) {
           <button type="button" class="attention-item drillable" data-drill="aging-followup"><span>No follow-up after contact</span><strong>${aging.followup.toLocaleString('en-IN')}</strong></button>
           <button type="button" class="attention-item drillable" data-drill="aging-stage"><span>Still at Stage 1 / no update</span><strong>${aging.stageMovement.toLocaleString('en-IN')}</strong></button>
         </div>
+        <div class="engagement-summary activity-summary">
+          <span>Avg calls per lead <b>${averageCalls === null ? '—' : averageCalls.toFixed(1)}</b></span>
+          <span>Avg follow-ups per lead <b>${averageFollowups === null ? '—' : averageFollowups.toFixed(1)}</b></span>
+        </div>
+      </article>
+      <article class="insight-card">
+        <h3>Enrollment readiness</h3><p>${sourceData.registered.length.toLocaleString('en-IN')} registered leads and ${sourceData.confirmed.length.toLocaleString('en-IN')} confirmed leads. Statuses are shown only for registered leads.</p>
+        <div class="insight-list" role="region" aria-label="Enrollment readiness" tabindex="0">${enrollmentList}</div>
+      </article>
+      <article class="insight-card">
+        <h3>Lead conversion</h3><p>Counts and shares of unique leads. Select an outcome to open its campaigns.</p>
+        <div class="funnel" role="region" aria-label="Lead conversion" tabindex="0">${pipeline.map(([label,value,drill]) => `<button type="button" class="funnel-row drillable" data-drill="${drill}" aria-label="Show ${escapeXml(label)} in the Campaign report"><span>${label}</span><span class="funnel-track"><i class="funnel-fill" style="width:${total.leads ? Math.max(0,(value / total.leads) * 100) : 0}%"></i></span><strong>${num(value).toLocaleString('en-IN')}</strong><em>${percentage(safeDivide(value,total.leads))}</em></button>`).join('')}</div>
       </article>
       <article class="insight-card">
         <h3>Latest recorded lead stage</h3><p>Each unique lead is counted once at its furthest populated stage.</p>
-        <div class="stage-bars">${latestStages.map((count,index) => `<button type="button" class="stage-row drillable" data-drill="stage-${index + 1}" aria-label="Show leads that reached Stage ${index + 1}"><span>Stage ${index + 1}</span><span class="stage-track"><i class="stage-fill" style="width:${(count / stageMaximum) * 100}%"></i></span><strong>${count}</strong></button>`).join('')}</div>
+        <div class="stage-bars" role="region" aria-label="Latest recorded lead stage" tabindex="0">${latestStages.map((count,index) => `<button type="button" class="stage-row drillable" data-drill="stage-${index + 1}" aria-label="Show leads that reached Stage ${index + 1}"><span>Stage ${index + 1}</span><span class="stage-track"><i class="stage-fill" style="width:${(count / stageMaximum) * 100}%"></i></span><strong>${count.toLocaleString('en-IN')}</strong></button>`).join('')}</div>
       </article>
       <article class="insight-card">
-        <h3>Mapping health</h3><p>Whether campaign spend and UTM campaign leads are joined successfully.</p>
-        <div class="mapping-grid"><div class="mapping-stat good"><strong>${mapping.matched.length}</strong><span>Matched periods</span></div><div class="mapping-stat warn"><strong>${currency(unmatchedSpend)}</strong><span>Spend only</span></div><div class="mapping-stat warn"><strong>${leadOnlyLeads.toLocaleString('en-IN')}</strong><span>Lead-only leads</span></div></div>
+        <h3>Sales conversion and ownership</h3><p>Owners ranked by confirmations, registrations, workable leads, and volume. The number at right is confirmed leads.</p>
+        <div class="insight-list" role="region" aria-label="Sales conversion and ownership" tabindex="0">${ownerList}</div>
       </article>
-    </div>`;
+      <article class="insight-card"><h3>Sales coverage</h3><p>Regional Offices ranked by registrations. The value at right is registrations.</p><div class="insight-list" role="region" aria-label="Sales coverage" tabindex="0">${regionalRows}</div></article>
+      <article class="insight-card"><h3>Lead status health</h3><p>Current Salesforce statuses ranked by lead count.</p><div class="status-health" role="region" aria-label="Lead status health" tabindex="0">${statusRows}</div></article>
+      <article class="insight-card">
+        <h3>Why leads were marked as churned</h3><p>${sourceData.churned.length.toLocaleString('en-IN')} leads (${percentage(safeDivide(sourceData.churned.length,sourceData.leads.length))}) are marked Churned. Reasons are ranked by lead count.</p>
+        <div class="insight-list" role="region" aria-label="Why leads were marked as churned" tabindex="0">${churnReview}${churnReasons}</div>
+      </article>
+      </div>
+    </section>
+    <section class="analysis-section" id="trendsSection" aria-labelledby="trendsTitle">
+      <h2 id="trendsTitle">Trends and outlook</h2>
+      <article class="insight-card">
+        <h3>Trends for the selected period</h3><p>${trendExplanation}</p>
+        <div class="trend-grid">
+          <div class="trend"><h4>Lead volume and qualification</h4>
+            <div class="trend-legend"><span class="blue">All leads</span><span class="green">Workable leads</span></div>
+            ${multiSparkline([{ points:chartRows.map(row => row.leads), color:'#376da5' },{ points:chartRows.map(row => row.workable), color:'#008f52' }], 'Lead volume and workable-lead trend')}${trendAxis}
+          </div>
+          <div class="trend"><h4>${leadScoped ? 'Estimated cost efficiency' : 'Cost efficiency'}</h4>
+            <div class="trend-legend"><span class="amber">${leadScoped ? 'Estimated CPL by lead share' : 'Cost per acquired lead'}</span></div>
+            ${multiSparkline([{ points:cplTrend, color:'#b56a00' }], 'Cost per lead trend')}${trendAxis}
+          </div>
+          <div class="trend"><h4>Downstream conversions</h4>
+            <div class="trend-legend"><span class="green">Registered</span><span class="purple">Confirmed</span></div>
+            ${multiSparkline([{ points:chartRows.map(row => row.registrations), color:'#008f52' },{ points:chartRows.map(row => row.confirmed), color:'#7654a6' }], 'Registrations and confirmed leads trend')}${trendAxis}
+          </div>
+          <div class="trend"><h4>Lead-to-outcome rates</h4>
+            <div class="trend-legend"><span class="green">Workable</span><span class="blue">Registered</span><span class="purple">Confirmed</span></div>
+            ${multiSparkline([{ points:workableRates, color:'#008f52' },{ points:registrationRates, color:'#376da5' },{ points:confirmationRates, color:'#7654a6' }], 'Workable, registration, and confirmed conversion-rate trend')}${trendAxis}
+          </div>
+        </div>
+      </article>
+      ${outlookCard(sixMonthOutlook(historyDailyRows))}
+    </section>
+    <section class="analysis-section" id="qualitySection" aria-labelledby="qualityTitle">
+      <h2 id="qualityTitle">Data quality</h2>
+      <div class="quality-grid">
+        <div><span>Spend without leads</span><strong>${currency(unmatchedSpend)}</strong><small>${count(mapping.spendOnly.length)} spend-only campaign-days</small></div>
+        <div><span>Leads without spend</span><strong>${count(leadOnlyLeads)}</strong><small>${count(mapping.leadOnly.length)} lead-only campaign-days</small></div>
+        <div><span>Matched campaign-days</span><strong>${count(mapping.matched.length)}</strong><small>${mappingRate} of selected campaign-days</small></div>
+        <div><span>Duplicate records removed</span><strong>${count(total.duplicateLeadRecords)}</strong><small>${count(total.rawLeadRecords)} lead records checked</small></div>
+      </div>
+    </section>`;
 }
 
 function renderRows(rows) {
@@ -525,36 +766,27 @@ function renderRows(rows) {
 function updatePreview() {
   reportPage = 1;
   const dailyRows = filteredDailyRows();
-  const rows = filteredRows();
+  const historyDailyRows = filteredDailyRows({ ignoreDate:true });
+  const rows = aggregateRows(dailyRows, $('granularityFilter').value);
   const total = totalsFor(rows);
-  const ctr = safeDivide(total.clicks, total.impressions);
-  const cpc = safeDivide(total.spend, total.clicks);
-  const cards = [
-    ['Total Spend (INR)', total.spend.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2}), 'spend'],
-    ['Impressions', total.impressions.toLocaleString('en-IN'), 'impressions'],
-    ['Clicks', total.clicks.toLocaleString('en-IN'), 'clicks'],
-    ['CTR', ctr === null ? '-' : `${(ctr * 100).toFixed(2)}%`, 'ctr'],
-    ['CPC', cpc === null ? '-' : currency(cpc), 'cpc'],
-    ['Unique leads', total.leads.toLocaleString('en-IN'), 'leads']
-  ];
-  $('kpis').innerHTML = cards.map(([label,value,drill]) => `<button type="button" class="kpi drillable" data-drill="${drill}" aria-label="Show ${label} in the Campaign report"><label>${label}</label><strong>${value}</strong></button>`).join('');
   const matched = dailyRows.filter(row => row[4] === 'Campaign matched').length;
   const activeFilters = ['dateFromFilter','dateToFilter','campaignFilter'].filter(id => $(id).value).length + Object.entries(multiFilterValues).filter(([id,values]) => values.size && values.size < multiFilterOptions[id].length).length;
   const drillText = drilldown ? ` Drill-down: ${drillLabel()}.` : '';
-  $('matchNote').textContent = `${matched} of ${dailyRows.length} visible day-and-campaign records are directly matched using spend Day and lead creation date. Reached Stage columns are cumulative: one unique lead can be represented in multiple stages reached.${drillText}`;
+  $('matchNote').textContent = `${matched} of ${dailyRows.length} visible day-and-campaign records are directly matched using spend Day and lead creation date.${hasLeadDimensionFilters() ? ' Spend and cost-per-lead are estimated by allocating each campaign-day’s spend in proportion to the selected unique-lead share.' : ''} Reached Stage columns are cumulative: one unique lead can be represented in multiple stages reached.${drillText}`;
   const granularity = $('granularityFilter').value;
   const availableRows = aggregateRows(allRows, granularity).length;
   const recordLabel = granularity === 'day' ? 'date-and-campaign records' : 'campaign-period records';
   $('filterSummary').textContent = `${rows.length} of ${availableRows} ${recordLabel} shown${activeFilters ? ` - ${activeFilters} filter${activeFilters === 1 ? '' : 's'} applied` : ''}${drilldown ? ' - drill-down active' : ''}. KPIs and every download use this view.`;
   $('viewBadge').textContent = `${({ day:'Daily', week:'Weekly', month:'Monthly' }[$('granularityFilter').value] || 'Daily')} view`;
   renderRows(rows);
-  renderDashboard(rows, total, dailyRows);
+  renderDashboard(rows, total, dailyRows, historyDailyRows);
 }
 
 function render(model) {
   latestModel = model; allRows = singleGlanceRows(model); $('results').classList.remove('hidden');
   const matched = model.performanceRows.filter(row => row[4] === 'Campaign matched').length;
-  $('processingSummary').textContent = `Processed ${model.spendRowCount.toLocaleString('en-IN')} spend rows, ${model.leadRowCount.toLocaleString('en-IN')} lead records, ${model.uniqueLeadCount.toLocaleString('en-IN')} unique leads, ${model.duplicateLeadCount.toLocaleString('en-IN')} duplicate records removed, and ${matched.toLocaleString('en-IN')} matched campaign periods.`;
+  const coverage = uploadedDataCoverage();
+  $('processingSummary').textContent = `${coverage.hasData ? `Data coverage: ${coverage.label} (${coverage.months} calendar month${coverage.months === 1 ? '' : 's'}). ` : ''}Processed ${model.spendRowCount.toLocaleString('en-IN')} spend rows, ${model.leadRowCount.toLocaleString('en-IN')} lead records, ${model.uniqueLeadCount.toLocaleString('en-IN')} unique leads, ${model.duplicateLeadCount.toLocaleString('en-IN')} duplicate records removed, and ${matched.toLocaleString('en-IN')} matched campaign periods.`;
   $('processingSummary').classList.remove('hidden');
   populateFilters(); setDownloadNote(); updatePreview(); selectTab('dashboard');
 }
@@ -709,3 +941,63 @@ $('dashboardContent').addEventListener('click', dashboardClick);
 $('dashboardTab').addEventListener('click', () => selectTab('dashboard'));
 $('reportTab').addEventListener('click', () => selectTab('report'));
 $('guideTab').addEventListener('click', () => selectTab('guide'));
+
+function setupSectionNavigation() {
+  const nav = $('sectionNav');
+  const panel = $('dashboardPanel');
+  const links = [...nav.querySelectorAll('a')];
+  let frame = 0;
+
+  function syncCurrentSection() {
+    frame = 0;
+    if (!nav.offsetHeight) return;
+    const sections = [...$('dashboardContent').children];
+    if (!sections.length) return;
+    const readingLine = nav.getBoundingClientRect().bottom + 12;
+    const atBottom = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+    let current = sections[0];
+    for (const section of sections) {
+      if (section.getBoundingClientRect().top <= readingLine) current = section;
+    }
+    if (atBottom) {
+      // A short section near the end may be unable to scroll up to the navigation bar.
+      const target = sections.find(section => '#' + section.id === window.location.hash);
+      current = target && target.getBoundingClientRect().top >= readingLine - 4 ? target : sections.at(-1);
+    }
+    for (const link of links) {
+      if (link.hash === '#' + current.id) link.setAttribute('aria-current', 'location');
+      else link.removeAttribute('aria-current');
+    }
+  }
+
+  function scheduleSync() {
+    if (!frame) frame = requestAnimationFrame(syncCurrentSection);
+  }
+  const layoutObserver = new ResizeObserver(() => {
+    if (nav.offsetHeight) panel.style.setProperty('--section-nav-height', nav.offsetHeight + 'px');
+    scheduleSync();
+  });
+  layoutObserver.observe(nav);
+  layoutObserver.observe($('dashboardContent'));
+  window.addEventListener('scroll', scheduleSync, { passive:true });
+  window.addEventListener('hashchange', scheduleSync);
+}
+
+setupSectionNavigation();
+
+function forecastPointFrom(event) { return event.target.closest ? event.target.closest('.forecast-hit') : null; }
+function showChartTooltip(point, x, y) {
+  if (!point) return;
+  const tooltip = $('chartTooltip');
+  tooltip.textContent = `${point.dataset.chartMonth} · ${point.dataset.chartSeries}\n${point.dataset.chartLabel}: ${point.dataset.chartValue}`;
+  tooltip.classList.remove('hidden');
+  const rect = tooltip.getBoundingClientRect();
+  tooltip.style.left = `${Math.max(10,Math.min(x + 12,window.innerWidth - rect.width - 10))}px`;
+  tooltip.style.top = `${Math.max(10,Math.min(y - rect.height - 12,window.innerHeight - rect.height - 10))}px`;
+}
+function hideChartTooltip() { $('chartTooltip').classList.add('hidden'); }
+document.addEventListener('pointerover', event => { const point = forecastPointFrom(event); if (point) showChartTooltip(point,event.clientX,event.clientY); });
+document.addEventListener('pointermove', event => { const point = forecastPointFrom(event); if (point) showChartTooltip(point,event.clientX,event.clientY); });
+document.addEventListener('pointerout', event => { const point = forecastPointFrom(event); const next = event.relatedTarget?.closest ? event.relatedTarget.closest('.forecast-hit') : null; if (point && !next) hideChartTooltip(); });
+document.addEventListener('focusin', event => { const point = forecastPointFrom(event); if (point) { const rect = point.getBoundingClientRect(); showChartTooltip(point,rect.left + rect.width / 2,rect.top); } });
+document.addEventListener('focusout', event => { if (forecastPointFrom(event)) hideChartTooltip(); });
