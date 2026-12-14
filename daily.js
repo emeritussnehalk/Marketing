@@ -538,12 +538,13 @@ function sixMonthOutlook(dailyRows) {
     bucket.spend += num(row.spend); bucket.leads += num(row.leads); bucket.registrations += num(row.registrations); bucket.enrollments += num(row.enrollments); actualMap.set(key,bucket);
   }
   const actual = [...actualMap.values()].sort((a,b) => a.month.localeCompare(b.month));
+  actual.forEach(row => { row.cpl = safeDivide(row.spend, row.leads); row.l2pa = safeDivide(row.registrations, row.leads); });
   const leadRate = average(daily.map(row => row.leads)); const spendRate = average(daily.map(row => row.spend));
   const allHistoryLeads = daily.reduce((sum,row) => sum + row.leads,0); const registrationRate = safeDivide(daily.reduce((sum,row) => sum + row.registrations,0),allHistoryLeads) || 0; const enrollmentRate = safeDivide(daily.reduce((sum,row) => sum + row.enrollments,0),allHistoryLeads) || 0;
   const forecast = []; let forecastMonth = nextMonthKey(actual.at(-1)?.month);
   for (let index = 0; index < months; index++) {
     const days = daysInMonth(forecastMonth); const leads = leadRate * days;
-    forecast.push({ month:forecastMonth, spend:spendRate * days, leads, registrations:leads * registrationRate, enrollments:leads * enrollmentRate });
+    forecast.push({ month:forecastMonth, spend:spendRate * days, leads, registrations:leads * registrationRate, enrollments:leads * enrollmentRate, cpl:safeDivide(spendRate, leadRate), l2pa:registrationRate });
     forecastMonth = nextMonthKey(forecastMonth);
   }
   return { ready:true, actual, forecast, months, asOf:daily.at(-1)?.date || '', allocatedSpend:hasLeadDimensionFilters() };
@@ -556,7 +557,7 @@ function historicalForecastChart(outlook, metric, color, label) {
   const pointString = rows => rows.map(row => `${x(all.indexOf(row))},${y(row[metric])}`).join(' ');
   const actualPoints = pointString(actual); const forecastPoints = pointString([actual.at(-1),...forecast]); const separator = x(Math.max(actual.length - 1,0)); const last = all.at(-1);
   const labels = [[0,actual[0]],[Math.max(actual.length - 1,0),actual.at(-1)],[all.length - 1,last]].filter((item,index,array) => index === 0 || item[0] !== array[index - 1][0]).map(([index,row]) => `<text x="${x(index)}" y="${height - 8}" text-anchor="${index === 0 ? 'start' : index === all.length - 1 ? 'end' : 'middle'}">${escapeXml(monthLabel(row.month))}</text>`).join('');
-  const valueText = value => metric === 'spend' ? currency(value) : Math.round(num(value)).toLocaleString('en-IN');
+  const valueText = value => metric === 'spend' || metric === 'cpl' ? currency(value) : metric === 'l2pa' ? percentage(value) : Math.round(num(value)).toLocaleString('en-IN');
   const hitPoints = all.map((row,index) => { const series = index < actual.length ? 'Actual uploaded data' : 'Projected monthly trend'; const month = monthLabel(row.month); const value = valueText(row[metric]); return `<circle class="forecast-hit" cx="${x(index)}" cy="${y(row[metric])}" r="10" style="--point-color:${color}" data-chart-month="${escapeXml(month)}" data-chart-label="${escapeXml(label)}" data-chart-value="${escapeXml(value)}" data-chart-series="${escapeXml(series)}" tabindex="0" role="graphics-symbol" aria-label="${escapeXml(`${month}, ${series}, ${label}: ${value}`)}"/>`; }).join('');
   return `<svg class="forecast-chart" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeXml(label)} showing actual uploaded history and six-month projection"><line class="forecast-grid" x1="${pad.left}" y1="${y(max / 2)}" x2="${width - pad.right}" y2="${y(max / 2)}"/><line class="forecast-divider" x1="${separator}" y1="${pad.top}" x2="${separator}" y2="${pad.top + chartHeight}"/><text class="forecast-zone" x="${pad.left}" y="14">ACTUAL</text><text class="forecast-zone" x="${Math.min(separator + 10,width - 90)}" y="14">6-MONTH OUTLOOK</text><polyline class="forecast-actual" fill="none" stroke="${color}" points="${actualPoints}"/><polyline class="forecast-projected" fill="none" stroke="${color}" points="${forecastPoints}"/><circle cx="${x(actual.length - 1)}" cy="${y(actual.at(-1)[metric])}" r="4" fill="${color}"/><circle cx="${x(all.length - 1)}" cy="${y(last[metric])}" r="4" fill="#fff" stroke="${color}" stroke-width="2.5"/>${hitPoints}${labels}</svg>`;
 }
@@ -578,22 +579,24 @@ function outlookCard(outlook) {
   for (const month of outlook.forecast) {
     for (const metric of Object.keys(totals)) totals[metric] += num(month[metric]);
   }
-  const forecastCpl = safeDivide(totals.spend, totals.leads);
+  const forecastCpl = safeDivide(totals.spend, totals.leads); const forecastL2pa = safeDivide(totals.registrations, totals.leads);
   const charts = [
     ['leads', 'Unique leads', '#2f80ed'],
     ['spend', outlook.allocatedSpend ? 'Estimated spend' : 'Spend', '#b56a00'],
-    ['registrations', 'Registrations', '#008f52']
+    ['registrations', 'Registrations', '#008f52'],
+    ['cpl', 'CPL', '#8e44ad'],
+    ['l2pa', 'L2PA', '#d35400']
   ];
   return `<article class="insight-card history-outlook-card">
     <h3>Six-month outlook</h3>
     <p>${escapeXml(partnerScope)} · Uses the full uploaded history for the selected campaigns and lead filters, regardless of the date range.</p>
     <div class="forecast-charts">${charts.map(([metric, label, color]) => {
-      const value = metric === 'spend' ? currency(totals.spend) : Math.round(totals[metric]).toLocaleString('en-IN');
+      const value = metric === 'spend' ? currency(totals.spend) : metric === 'cpl' ? (forecastCpl === null ? '—' : currency(forecastCpl)) : metric === 'l2pa' ? percentage(forecastL2pa) : Math.round(totals[metric]).toLocaleString('en-IN');
       return `<section><h4>${label}</h4><strong class="forecast-value">${value}</strong><small>Projected over six months</small>
         ${historicalForecastChart(outlook, metric, color, 'Monthly ' + label.toLowerCase())}</section>`;
     }).join('')}</div>
     <div class="outlook-footer"><div class="forecast-key"><span class="actual-key">Uploaded actuals</span><span class="projected-key">Monthly projection</span></div>
-    <p>Projected paid enrollments <b>${Math.round(totals.enrollments).toLocaleString('en-IN')}</b> · Projected CPL <b>${forecastCpl === null ? '—' : currency(forecastCpl)}</b></p></div>
+    <p>Projected paid enrollments <b>${Math.round(totals.enrollments).toLocaleString('en-IN')}</b> · Projected CPL <b>${forecastCpl === null ? '—' : currency(forecastCpl)}</b> · Projected L2PA <b>${percentage(forecastL2pa)}</b></p></div>
   </article>`;
 }
 
