@@ -16,9 +16,29 @@ const num = value => { const parsed = Number(String(value ?? '').replace(/^"|"$/
 const hasFlag = value => { const text = norm(value); return Boolean(text) && !['0','false','no','not workable','non workable','null','n/a'].includes(text); };
 const safeDivide = (numerator, denominator) => denominator ? numerator / denominator : null;
 const valueFrom = (record, fields) => { for (const field of fields) if (record[field] !== undefined && String(record[field]).trim() !== '') return record[field]; return ''; };
-const canonicalProgram = value => ({ 'vit-mba':'VIT-MBA', 'vit-mca':'VIT-MCA', 'vit-msds':'VIT-Data Science', 'vit-data science':'VIT-Data Science' }[norm(value)] || String(value ?? '').trim());
+const canonicalProgram = value => ({ 'vitmba':'VIT-MBA', 'vitmca':'VIT-MCA', 'vitmsds':'VIT-Data Science', 'vitdatascience':'VIT-Data Science' }[key(value)] || String(value ?? '').trim());
 const programFromLead = lead => canonicalProgram(valueFrom(lead, ['Program: Program Abbreviation','Program Name']));
-const accountFromProgram = value => ({ 'vit-mba':'VIT - Online MBA', 'vit-data science':'VIT - Online MS.c.DS', 'vit-msds':'VIT - Online MS.c.DS', 'vit-mca':'VIT - Online MCA' }[norm(value)] || 'Unmapped account');
+const accountFromProgram = value => ({ 'vitmba':'VIT - Online MBA', 'vitdatascience':'VIT - Online MS.c.DS', 'vitmsds':'VIT - Online MS.c.DS', 'vitmca':'VIT - Online MCA' }[key(value)] || 'Unmapped account');
+const accountFromValue = (value, program = '', campaign = '') => {
+  const raw = String(value ?? '').trim();
+  const account = {
+    'vitmba':'VIT - Online MBA',
+    'vitonlinemba':'VIT - Online MBA',
+    'vitmca':'VIT - Online MCA',
+    'vitonlinemca':'VIT - Online MCA',
+    'vitdatascience':'VIT - Online MS.c.DS',
+    'vitmsds':'VIT - Online MS.c.DS',
+    'vitonlinemscds':'VIT - Online MS.c.DS'
+  }[key(raw)];
+  if (account) return account;
+  const inferred = accountFromProgram(program);
+  if (inferred !== 'Unmapped account') return inferred;
+  const campaignKey = key(campaign);
+  if (campaignKey.includes('vitmba')) return 'VIT - Online MBA';
+  if (campaignKey.includes('vitmca')) return 'VIT - Online MCA';
+  if (campaignKey.includes('vitmsds') || campaignKey.includes('vitdatascience')) return 'VIT - Online MS.c.DS';
+  return !raw || key(raw) === 'unmappedaccount' ? 'Unmapped account' : raw;
+};
 const isIsoDate = value => /^\d{4}-\d{2}-\d{2}$/.test(String(value ?? ''));
 const dateToLocal = value => isIsoDate(value) ? new Date(`${value}T00:00:00`) : null;
 const isoDate = value => `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2,'0')}-${String(value.getDate()).padStart(2,'0')}`;
@@ -121,7 +141,7 @@ function makeModel(spendRows, leadRows) {
   const spendMap = new Map(); const leadMap = new Map(); const leadAgingMap = new Map(); const spendRecords = []; const salesLeadMap = new Map();
   for (const spend of spendData) {
     const date = dateFromSpend(spend['Day']); const campaign = String(spend['Campaign'] || 'Unnamed campaign').trim(); const groupKey = `${date}|${key(campaign)}`;
-    const program = canonicalProgram(spend['Program']); const account = String(spend['Account name'] || accountFromProgram(program)).trim(); const platform = String(spend['Platform'] || '').trim(); const agency = String(spend['Agency'] || '').trim(); const adGroup = String(spend['Ad group'] || '').trim();
+    const program = canonicalProgram(spend['Program']); const account = accountFromValue(spend['Account name'], program, campaign); const platform = String(spend['Platform'] || '').trim(); const agency = String(spend['Agency'] || '').trim(); const adGroup = String(spend['Ad group'] || '').trim();
     spendRecords.push({ groupKey, date, campaign, account, program, platform, agency, adGroup, currency:spend['Currency code'] || 'INR', spend:num(spend['Cost']), impressions:num(spend['Impr.']), clicks:num(spend['Clicks']) });
     const group = spendMap.get(groupKey) || { date, account, program, campaign, currency:spend['Currency code'] || 'INR', spend:0, impressions:0, clicks:0 };
     group.spend += num(spend['Cost']); group.impressions += num(spend['Impr.']); group.clicks += num(spend['Clicks']); spendMap.set(groupKey, group);
@@ -142,9 +162,10 @@ function makeModel(spendRows, leadRows) {
   const performanceRows = []; const funnelRows = [];
   for (const groupKey of new Set([...spendMap.keys(), ...leadMap.keys()])) {
     const spend = spendMap.get(groupKey); const lead = leadMap.get(groupKey); const [date] = groupKey.split('|'); const campaign = spend?.campaign || [...leads].find(item => `${dateFromLead(item['Original Lead Created Date/Time'])}|${key(item['Utm Campaign'] || '(UTM campaign not provided)')}` === groupKey)?.['Utm Campaign'] || '(UTM campaign not provided)'; const spendValue = spend?.spend || 0; const impressions = spend?.impressions || 0; const clicks = spend?.clicks || 0; const leadCount = lead?.count || 0; const mapping = spend && lead ? 'Campaign matched' : spend ? 'Spend only' : 'Lead only';
-    performanceRows.push([date, spend?.account || lead?.account || 'Unmapped account', lead ? textFromSet(lead.programs) : spend?.program || '', campaign, mapping, spend?.currency || 'INR', spendValue, impressions, clicks, safeDivide(clicks, impressions), safeDivide(spendValue, clicks), leadCount, lead?.workable || 0, lead?.applications || 0, lead?.registrations || 0, lead?.confirmed || 0, safeDivide(spendValue, leadCount), safeDivide(spendValue, lead?.workable || 0), safeDivide(spendValue, lead?.applications || 0), safeDivide(spendValue, lead?.registrations || 0), lead ? textFromSet(lead.sources) : '', lead?.rawRecords || 0, Math.max(0, (lead?.rawRecords || 0) - leadCount)]);
+    const account = spend?.account && key(spend.account) !== 'unmappedaccount' ? spend.account : lead?.account || spend?.account || 'Unmapped account';
+    performanceRows.push([date, account, lead ? textFromSet(lead.programs) : spend?.program || '', campaign, mapping, spend?.currency || 'INR', spendValue, impressions, clicks, safeDivide(clicks, impressions), safeDivide(spendValue, clicks), leadCount, lead?.workable || 0, lead?.applications || 0, lead?.registrations || 0, lead?.confirmed || 0, safeDivide(spendValue, leadCount), safeDivide(spendValue, lead?.workable || 0), safeDivide(spendValue, lead?.applications || 0), safeDivide(spendValue, lead?.registrations || 0), lead ? textFromSet(lead.sources) : '', lead?.rawRecords || 0, Math.max(0, (lead?.rawRecords || 0) - leadCount)]);
     const statusMix = lead ? [...lead.statuses.entries()].sort((a,b)=>b[1]-a[1]).map(([status,count]) => `${status} (${count})`).join('; ') : '';
-    funnelRows.push([date, spend?.account || lead?.account || 'Unmapped account', campaign, leadCount, ...(lead?.stages || Array(7).fill(0)), lead?.workable || 0, lead?.webinarRegistered || 0, lead?.webinarAttended || 0, safeDivide(lead?.calls || 0, leadCount), safeDivide(lead?.followups || 0, leadCount), lead?.contactCount ? lead.contactTotal / lead.contactCount : null, statusMix, lead ? textFromSet(lead.regions) : '', ...(lead?.latestStages || Array(7).fill(0))]);
+    funnelRows.push([date, account, campaign, leadCount, ...(lead?.stages || Array(7).fill(0)), lead?.workable || 0, lead?.webinarRegistered || 0, lead?.webinarAttended || 0, safeDivide(lead?.calls || 0, leadCount), safeDivide(lead?.followups || 0, leadCount), lead?.contactCount ? lead.contactTotal / lead.contactCount : null, statusMix, lead ? textFromSet(lead.regions) : '', ...(lead?.latestStages || Array(7).fill(0))]);
   }
   performanceRows.sort((a,b)=>String(a[0]).localeCompare(String(b[0])) || b[6]-a[6] || String(a[3]).localeCompare(String(b[3]))); funnelRows.sort((a,b)=>String(a[0]).localeCompare(String(b[0])) || String(a[2]).localeCompare(String(b[2])));
   const referenceDates = [...spendData.map(row => dateFromSpend(row['Day'])), ...leads.map(lead => dateFromLead(lead['Original Lead Created Date/Time']))].filter(isIsoDate).sort(); const agingReferenceDate = referenceDates.at(-1) || '';
