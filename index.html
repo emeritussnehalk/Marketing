@@ -18,18 +18,17 @@
     .sidebar { display: flex; flex-direction: column; min-height: 0; background: #fff; border-right: 1px solid #cbd9e9; }
     .sidebar-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 8px 18px; }
     .sidebar-head h2 { margin: 0; font-size: 15px; }
-    .toggle { display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 1px solid #cbd9e9; border-radius: 11px; background: #fff; color: #007c55; cursor: pointer; }
-    .toggle:hover { background: #f7fbf9; border-color: #a9c8b8; }
-    .toggle-icon { position: relative; width: 30px; height: 24px; border: 2px solid currentColor; border-radius: 4px; }
-    .toggle-icon::after { position: absolute; top: 2px; left: 8px; width: 2px; height: 16px; border-radius: 2px; background: currentColor; content: ""; }
-    .toggle-icon::before { position: absolute; top: 7px; left: 14px; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; content: ""; transform: rotate(135deg); }
-    .collapsed .toggle-icon::before { transform: rotate(-45deg); }
+    .toggle { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid #cbd9e9; border-radius: 7px; background: white; color: #007c55; cursor: pointer; }
+    .toggle:hover { background: #edf8f3; }
+    .toggle-icon { display: grid; place-items: center end; width: 20px; height: 16px; padding-right: 3px; border: 1.5px solid currentColor; border-radius: 3px; background: linear-gradient(to right, #eaf1f8 5px, currentColor 5px 6px, transparent 6px); }
+    .toggle-icon::after { width: 4px; height: 4px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; content: ""; transform: rotate(135deg); }
+    .collapsed .toggle-icon::after { transform: rotate(-45deg); }
     .reports { overflow-y: auto; padding: 2px 10px 12px; }
     .reports ul { margin: 0; padding: 0; list-style: none; }
     .reports li + li { margin-top: 3px; }
-    .report { --accent: #007c55; display: flex; align-items: center; gap: 9px; min-height: 42px; padding: 8px; border-radius: 7px; color: #15365f; font-weight: 500; text-decoration: none; }
+    .report { --accent: #007c55; --tint: #edf8f3; display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 6px; color: #15365f; font-weight: 500; text-decoration: none; overflow-wrap: anywhere; }
     .report:hover { background: #f2f6fa; }
-    .report[aria-current="true"] { background: #edf8f3; color: var(--accent); font-weight: 650; box-shadow: inset 3px 0 var(--accent); }
+    .report[aria-current="true"] { color: var(--accent); background: var(--tint); font-weight: 650; box-shadow: inset 3px 0 var(--accent); }
     .report-icon { flex: 0 0 22px; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.7; }
     .report-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .collapsed .sidebar-head { justify-content: center; padding: 10px 0; }
